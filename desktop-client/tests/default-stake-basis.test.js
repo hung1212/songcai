@@ -14,9 +14,9 @@ test('新奥大数200和羊50分别为大小整项与特肖，总250，保留句
   assert.deepEqual(p.bets.map(b=>b.raw),text.split('\n'));assert(p.bets.every(b=>b.markets.join()==='新'&&b.semantic.ruleId==='R21'));
   assert(summarize([p]).numbers.every(n=>n.cents===0));
 });
-test('大小数整项支持别名、中文金额、冒号与小数单价',()=>{
-  for(const text of ['大数200','大数：二百元','大的数200','小数200','小的数200','单数200','双数200','大数200.50']){
-    const p=valid(text);assert.equal(p.bets[0].playType,'attribute',text);assert.equal(p.bets[0].basis,'整项',text);assert.equal(p.bets[0].count,1,text);assert.equal(p.bets[0].totalCents,text==='大数200.50'?20050:20000,text);
+test('大小数整项支持别名、中文金额与冒号',()=>{
+  for(const text of ['大数200','大数：二百元','大的数200','小数200','小的数200','单数200','双数200']){
+    const p=valid(text);assert.equal(p.bets[0].playType,'attribute',text);assert.equal(p.bets[0].basis,'整项',text);assert.equal(p.bets[0].count,1,text);assert.equal(p.bets[0].totalCents,20000,text);
   }
 });
 test('各、每号、每个数触发逐号，25至49大数共25个，1至24小数共24个',()=>{

@@ -33,7 +33,7 @@ test('同玩家各玩法使用独立退水，未覆盖跟随默认，覆盖0不�
 
 test('二连肖与三连肖、各粒任中、特肖与多肖中特、平码与平特号码分别设置',()=>{
   const p=parse('小明：二连肖马蛇各10\n三连肖马蛇龙各20\n平特任中一：44/75\n二粒任中44 45各30\n特肖马10\n二肖中特马蛇20\n平码01各10\n平特号码01各20');
-  assert.deepEqual(p.issues,[]);
+  assert.deepEqual(p.issues.filter(i=>i.severity!=='warning'),[]);
   assert.deepEqual(p.bets.map(rebatePlayKey),['linked-zodiac-2','linked-zodiac-3','flat-any-1','flat-any-2','special-zodiac','special-zodiac-any-2','flat-number','flat-seven-number']);
   assert.equal(rebatePlayKey({playType:'special-zodiac-any',size:1}),'special-zodiac');
   const rates=Object.fromEntries(p.bets.map((b,i)=>[rebatePlayKey(b),(i+1)*10000]));

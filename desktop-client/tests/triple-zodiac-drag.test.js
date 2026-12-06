@@ -10,7 +10,7 @@ const source='新澳三连肖：兔蛇拖（牛羊鼠猪羊马鸡猴）各十';
 const animals=[...'牛羊鼠猪羊马鸡猴'],groups=animals.map(a=>['兔','蛇',a]);
 const doc=(text=source,businessDate='2026-10-14')=>({id:'triple-zodiac-drag',name:'测试',text,businessDate,defaultPlayer:''});
 const parse=(text=source,date)=>parseDocument(text,doc(text,date));
-const valid=(text=source,date)=>{const p=parse(text,date);assert.deepEqual(p.issues,[],text);return p;};
+const valid=(text=source,date)=>{const p=parse(text,date);assert.deepEqual(p.issues.filter(i=>i.severity!=='warning'),[],text);return p;};
 function drawnAnimals(parsed,animals){const used=new Set();return [...animals].map(a=>{const n=parsed.rule.zodiac[a].find(n=>!used.has(n));used.add(n);return n;});}
 
 test('三连肖双固定肖拖八项保留两个羊，明确八组各10元共80元且无需确认',()=>{
@@ -84,7 +84,7 @@ test('AI可保留拖肖或等价八组，不得去重第二个羊、扁平复式
 test('旧版错误核验失效，新规则自动计入八组80元，原文和高亮完整保留',()=>{
   for(const status of ['review','failed','accepted']){
     const d=doc();d.parserVersion='parser-20261014-1';d.assistance={...assistanceFor(d,[{line:1,source,status,replacement:status==='accepted'?'三连肖兔蛇牛羊鼠猪马鸡猴各10':''}]),version:'semantic-20261014-1'};
-    const next=upgradeDocument(d),p=parseDocument(next.text,next);assert.equal(next.text,source);assert.deepEqual(p.issues,[]);assert.deepEqual(p.bets[0].groups,groups);assert.equal(summarize([p]).totalCents,8000);assert.deepEqual(currentReviewItems(next),[]);
+    const next=upgradeDocument(d),p=parseDocument(next.text,next);assert.equal(next.text,source);assert.deepEqual(p.issues.filter(i=>i.severity!=='warning'),[]);assert.deepEqual(p.bets[0].groups,groups);assert.equal(summarize([p]).totalCents,8000);assert.deepEqual(currentReviewItems(next),[]);
   }
   const tokens=highlightText(source);assert.equal(tokens.map(t=>t.text).join(''),source);assert.deepEqual(tokens.filter(t=>t.kind==='play').map(t=>t.text),['三连肖','拖']);assert.deepEqual(tokens.filter(t=>t.kind==='amount').map(t=>t.text),['十']);
 });

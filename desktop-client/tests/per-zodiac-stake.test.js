@@ -11,7 +11,7 @@ import {sourceResults} from '../src/core/ledger-navigation.js';
 const line='牛，猪，鸡，羊，各肖40元',date='2026-10-05';
 const doc=(text='雨：\n'+line)=>({id:'per-zodiac-stake',name:'大洋',text,businessDate:date});
 const parse=(text,extra={})=>{const d=doc(text);return parseDocument(d.text,{...d,...extra});};
-const valid=text=>{const p=parse(text);assert.deepEqual(p.issues,[],text);return p;};
+const valid=text=>{const p=parse(text);assert.deepEqual(p.issues.filter(i=>i.severity!=='warning'),[],text);return p;};
 
 test('截图第328行各肖40为4肖160，下一段龙马各二十仍按9号共180',()=>{
   const text='\n'.repeat(326)+'雨：\n'+line+'\n\n雨：\n龙，马，各二十米\n共180',p=valid(text),b=p.bets[0];

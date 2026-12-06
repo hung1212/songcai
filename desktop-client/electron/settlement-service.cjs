@@ -27,7 +27,7 @@ module.exports=async function installSettlement({electron,window:getWindow,ledge
   const transferStore=new (require('./transfer-store.cjs').TransferStore)(directory||electron.app.getPath('userData'),validateTransferRecord);
   const store=new SettlementStore(directory||electron.app.getPath('userData'),core,drawCore,reviewSettlement);
   if(sharedDrawStore)for(const method of ['addDraws','listDraws','draw','fetchReports','saveFetchReport'])store[method]=sharedDrawStore[method].bind(sharedDrawStore);
-  const network=fetcher||((url,options)=>electron.net.fetch(url,options));let syncing=false;let lastAutoSync=0;let syncPromise=null;let lastAutoYear=0;let closing=false;
+  const network=require('./draw-network.cjs').createDrawFetcher(fetcher||((url,options)=>electron.net.fetch(url,options)));let syncing=false;let lastAutoSync=0;let syncPromise=null;let lastAutoYear=0;let closing=false;
   const validDate=date=>{rules.ruleForDate(date);return date;};
   function inputs(input) {
     if(syncing)throw new Error('正在同步开奖记录，请稍候再计算或保存');

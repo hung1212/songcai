@@ -23,6 +23,7 @@ export async function checkReceiptTextUI(context){
     const dialog=[...window.document.querySelectorAll('.receipt-dialog[open]')].at(-1),button=dialog.querySelector('.receipt-copy-text');
     check(button&&!button.disabled,'复制入口不可用');button.click();await nextTick();await nextTick();
     check(copied.includes('特码23：7 × 47 = 329元')&&copied.includes('2连肖羊鸡：30 × 4 = 120元')&&copied.includes('平特肖兔'),'复制内容缺少中奖组合');
+    check(copied.startsWith('总投注：')&&!copied.includes('\n\n')&&!copied.includes('2026326')&&!copied.includes('中奖明细（')&&!copied.includes('合计返还')&&!copied.includes('退水：0元'),'复制内容未使用简洁格式');
     check(!copied.includes('文字负责人')&&dialog.querySelector('.receipt-success')?.textContent.includes('完整结算文字已复制'),'复制状态错误');
     [...dialog.querySelectorAll('.receipt-view-tabs button')].find(b=>b.textContent==='文字预览').click();await nextTick();
     check(dialog.querySelector('.receipt-text-preview')?.value===copied,'文字预览与复制不一致');

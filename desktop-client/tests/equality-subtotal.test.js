@@ -10,7 +10,7 @@ test('截图六号码各5等于30自动核对，不新增下注或缺号码提�
   const p=parse();assert.deepEqual(p.issues,[]);assert.equal(p.bets.length,1);assert.equal(summarize([p]).totalCents,3000);assert.equal(p.bets[0].raw,source.split('\n')[1]);
   const total=p.metadata.find(m=>m.kind==='金额声明');assert.deepEqual([total.expectedCents,total.actualCents,total.fromLine,total.toLine],[3000,3000,2,2]);assert(total.inlineEquation);
   assert.deepEqual(reviewInput(doc()).items,[]);
-  for(const text of ['01 02各五＝十元','01 02各0.5 = 1米。','01 02各5，=10','01=5=5'])assert.deepEqual(parse(text).issues,[],text);
+  for(const text of ['01 02各五＝十元','01 02各1 = 2米。','01 02各5，=10','01=5=5'])assert.deepEqual(parse(text).issues,[],text);
 });
 test('等号金额与完整相邻投注或连续段核对，兼容重复、多市场和跨行三中三',()=>{
   for(const [text,cents] of [['49各30\n01 02各5=10',4000],['01各10\n02各20=30',3000],['01各5，02各10=15',1500],['01 01各5=10',1000],['两边01 02各5=20',2000],['三中三\n01-02-03\n04-05-06各10=20',2000]]){

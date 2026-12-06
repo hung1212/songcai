@@ -47,7 +47,14 @@ export function normalize(input) {
 function takePlay(input, inherited, allowDrag = false) {
   let text = input, plays = [], defaultBasisRule = '';
   text=text.replace(/复式([二三四五六七八九]{2,})(?:连肖|连码|连)?各连/g,(_,sizes)=>'复式'+[...sizes].map(n=>n+(new RegExp(animalPattern).test(input)?'连肖':'连码')).join('')+'各');
-  // Explicit per-number pricing wins over the otherwise total-price 包 prefix.
+  const compoundLinked=text.match(/复式\s*(\d+(?:\s*[.、/]\s*\d+)+)\s*连(?=\s*(?:各|每))/);
+  if(compoundLinked&&new RegExp(animalPattern).test(input)){
+    const sizes=compoundLinked[1].split(/[.、/]/).map(s=>Number(s.trim()));
+    if(sizes.some(n=>n<2||n>12)||new Set(sizes).size!==sizes.length)problem('PLAY_AMBIGUOUS','复式连肖数量须为2至12且不能重复，请明确各玩法与份数');
+    text=text.replace(compoundLinked[0],'复式'+sizes.map(n=>n+'连肖').join(''));
+    defaultBasisRule='R75';
+  }
+  // Explicit per-number pricing wins over the otherwise total-price 包 prefix。
   const perNumberPackagePattern=new RegExp(`包[\\s,，。]*((?:${animalPattern}[\\s,，。]*)+)(?=\\s*[:：]?\\s*(?:各|每)(?:个?(?:号码?|数字|数)))`,'g');
   const perNumberPackage=perNumberPackagePattern.test(text);
   if(perNumberPackage)text=text.replace(perNumberPackagePattern,'$1');
@@ -79,7 +86,7 @@ function takePlay(input, inherited, allowDrag = false) {
     if (!plays.some(p => p.type === type && p.size === size)) plays.push({ type, label, size, basis });
   };
   let explicit = false;
-  if (/拖/.test(text) && !allowDrag) problem('DAN_TUO', '拖号范围不明确，请按组列出；支持二中二或特串两组号码互拖、二中二单肖串多肖、单号拖尾、三中二双号拖尾数、二中二单尾拖生肖、二中二或特串一个或多个号码拖单生肖、特串单肖拖单肖、二连肖单肖或三连肖双肖拖多个生肖');
+  if (/拖/.test(text) && !allowDrag) problem('DAN_TUO', '拖号范围不明确，请按组列出；支持二中二或特串两组号码互拖、二中二单肖串多肖、单号拖尾、三中二双号拖尾数、二中二单尾拖生肖、二中二或特串一个或多个号码拖一个或多个生肖、特串单肖拖一个或多个生肖、二连肖单肖或三连肖双肖拖多个生肖');
   const combined = new RegExp(`(${countPattern})肖中特`, 'g');
   text = text.replace(combined, (_, n) => { add('special-zodiac-any', `${n}肖中特`, chineseNumber(n), '整项'); return ' '; });
   if (!plays.length && /任中/.test(text)) {
@@ -160,8 +167,9 @@ function takePlay(input, inherited, allowDrag = false) {
     }
   }
   // An operator connects number pools. With no named play the user's default
-  // is 二中二 (three explicitly chained pools: 三中三), never 特串.
-  if (!plays.length && !inherited?.declaration && (text.match(/拖/g)||[]).length===1 && /^\d{1,2}\s*尾\s*拖\s*\d{1,2}\s*尾/.test(cleanEdges(text))) {
+  // is 二中二 (three explicitly chained pools: 三中三). An existing named
+  // 特串 context takes priority over this no-context default.
+  if (!plays.length && !inherited?.declaration && inherited?.type!=='special-pair' && (text.match(/拖/g)||[]).length===1 && /^\d{1,2}\s*尾\s*拖\s*\d{1,2}\s*尾/.test(cleanEdges(text))) {
     add('linked-number-2-2','二中二',2);defaultBasisRule='R55';
   }
   if (!plays.length && /拖/.test(text)) {
@@ -172,7 +180,7 @@ function takePlay(input, inherited, allowDrag = false) {
     const firstOperation=operations.length>1&&operations.every(part=>part.includes('拖'))?operations[0]:operationSelection;
     const size = (firstOperation.match(/拖/g)||[]).length + 1;
     if (![2,3].includes(size)) problem('DAN_TUO','省略玩法的串拖仅支持两侧二中二或三侧三中三，请明确玩法和分组');
-    if(inherited?.declaration)plays=[{...inherited,inherited:true}];
+    if(inherited?.declaration||inherited?.type==='special-pair')plays=[{...inherited,inherited:true}];
     else {add(`linked-number-${size}-${size}`, size===2?'二中二':'三中三',size);plays[0].implicitDrag=true; defaultBasisRule='R57';}
     // In these confirmed shorthand expressions 每个数 means each resulting
     // pair. Explicit named plays still retain their basis-conflict checks.
@@ -203,44 +211,62 @@ function takePlay(input, inherited, allowDrag = false) {
   return { text: text.replace(/复式|复(?=\s*\d)|各连|连肖|包|特|彩|菜/g, ' '), plays, explicit, packageSelection, evidence:[numberEvidence,zodiacEvidence].filter(Boolean), semanticRule:packageSelection ? packageZodiac ? 'R25' : 'R12' : numberEvidence ? numberEvidence.ruleId : defaultBasisRule || (explicit ? 'R03' : 'R06') };
 }
 
+function stakeAmount(token) {
+  return toCents(token);
+}
+
 function takeAmount(input,packageSelection) {
   if(packageSelection){
     const front=input.match(new RegExp(`^\\s*(${amountPattern})\\s*[元米块斤钱]?\\s*[:：]?\\s*(${animalPattern}|单数|双数)\\s*$`));
-    if(front)return {selection:front[2],cents:toCents(front[1]),explicit:true};
+    if(front)return {selection:front[2],cents:stakeAmount(front[1]),amountToken:front[1],explicit:true};
   }
-  if (/各\s*\.\d/.test(input)) problem('DECIMAL_AMBIGUOUS', '“各.5”含义不明确，请写“各5”或“各0.5”');
+  if (/各\s*\.\d/.test(input)) problem('DECIMAL_AMBIGUOUS', '金额含义不明确，请写明“各5”或“各0.5”');
   if (/(?:(?:各|每)(?:个?(?:号码?|数字|数)|肖|尾|组|注|连|个)?|买|下|落|加|组|=)\s*-/.test(input)) problem('INVALID_AMOUNT', '金额不能为负数');
   if (new RegExp(`${animalPattern}\\s*(?:号码|数字|数)\\s*[:：]?\\s*-`).test(input)) problem('INVALID_AMOUNT', '金额不能为负数');
   const front = input.match(new RegExp(`^\\s*(${amountPattern})\\s*[元米块斤钱]\\s*(${animalPattern}+)\\s*$`));
-  if (front) return { selection: front[2], cents: toCents(front[1]), explicit: true };
+  if (front) return { selection: front[2], cents: stakeAmount(front[1]), amountToken:front[1], explicit: true };
   const marker = [...input.matchAll(explicitMoney)].pop();
   const named = zodiacNumberAmounts(input).at(-1);
   const price = named && (!marker || named.amountStart > marker.index)
     ? {index:named.amountStart,end:named.end,amount:named.amount}
     : marker && {index:marker.index,end:marker.index+marker[0].length,amount:marker[1]};
   if (price) {
+    // A previous explicit price must never become a selected number under
+    // the last price. Unresolved boundaries require review instead of silently
+    // repricing the whole selection pool.
+    const before=input.slice(0,price.index);
+    if([...before.matchAll(explicitMoney)].length||zodiacNumberAmounts(before).length)problem('AMOUNT_BOUNDARY','同一片段含多个投注单价且边界未明确，请用逗号或换行分开；金额不能作为选号');
+    const cents = stakeAmount(price.amount);
     const rest = input.slice(price.end);
-    if (/^[\d.]/.test(rest)) problem('INVALID_AMOUNT', '金额格式无效，最多支持两位小数');
+    if (/^[\d.]/.test(rest)) problem('INVALID_AMOUNT', '金额格式无效，请写明大于0且最多两位小数的金额');
     if (!new RegExp(`^[\\s${units.slice(1, -1)}()（）,，。#·;；]*$`).test(rest)) problem('EXTRA_TEXT', '金额后仍有未识别内容，请拆成独立投注');
-    return { selection: input.slice(0, price.index), cents: toCents(price.amount), explicit: true };
+    return { selection: input.slice(0, price.index), cents, amountToken:price.amount, explicit: true };
   }
   const parenthetical = input.match(new RegExp(`[（(]\\s*(${amountPattern})\\s*[）)]\\s*[。.,，]*$`));
-  if (parenthetical) return { selection: input.slice(0, parenthetical.index), cents: toCents(parenthetical[1]), explicit: true };
+  if (parenthetical) return { selection: input.slice(0, parenthetical.index), cents: stakeAmount(parenthetical[1]), amountToken:parenthetical[1], explicit: true };
   if (/[)）]\s*$/.test(input)) problem('MISSING_AMOUNT', '缺少明确金额，不能把号码列表最后一项当作单价', true);
   // A decimal after a named category is unambiguous; dots between numeric
   // selections retain the legacy list-delimiter meaning without an amount marker.
-  const categoryDecimal = input.match(/([大小单双]的?数|[鼠牛虎兔龙蛇马羊猴鸡狗猪波肖单双大小])\s*[:：]?\s*(\d+\.\d{1,2})\s*(?:[元米块斤钱])?\s*[，,。]*$/);
-  if (categoryDecimal) return { selection: input.slice(0, categoryDecimal.index + categoryDecimal[1].length), cents: toCents(categoryDecimal[2]), explicit: false };
+  const categoryDecimal = input.match(/([大小单双]的?数|[鼠牛虎兔龙蛇马羊猴鸡狗猪波肖单双大小])\s*[:：]?\s*(\d+\.\d+[十百千万]?)\s*(?:[元米块斤钱])?\s*[，,。]*$/);
+  if (categoryDecimal) return {selection:input.slice(0,categoryDecimal.index+categoryDecimal[1].length),cents:stakeAmount(categoryDecimal[2]),amountToken:categoryDecimal[2],explicit:false};
+  // A currency suffix establishes an amount, including an otherwise bare
+  // decimal. Do not split its fractional part into a new integer price.
+  const currencyDecimal = input.match(/[\s、,，;；](\d+\.\d+[十百千万]?)\s*[元米块斤钱]\s*[，,。]*$/);
+  if (currencyDecimal) return {selection:input.slice(0,currencyDecimal.index),cents:stakeAmount(currencyDecimal[1]),amountToken:currencyDecimal[1],explicit:false};
+  // An unresolved explicit pricing marker cannot be bypassed by falling back
+  // to a preceding selection number as the amount.
+  if (/(?:各|每|买|下|落|加|组|=)/.test(input)) problem('MISSING_AMOUNT', '明确的金额写法未识别，请核对单价；不能把选号当作金额', true);
   const last = input.match(new RegExp(`(\\d+[十百千万]|\\d+|[${CN}]+)\\s*(?:${units})?\\s*[。.,，#·;；]*$`));
   if (!last) problem('MISSING_AMOUNT', '缺少金额，请补充“各100”等明确写法', true);
   const selection = input.slice(0, last.index);
   if (!selection.trim()) problem('MISSING_SELECTION', '只有金额，缺少号码或生肖', true);
   const noUnit = !new RegExp(units).test(last[0]);
-  if (noUnit && /[.、,，]\s*$/.test(selection) && !/[鼠牛虎兔龙蛇马羊猴鸡狗猪头尾]/.test(selection)) {
+  const onlyNumberList=/^(?:\d{1,2}[\s.、,，/\\\-·]+)+\d{1,2}$/.test(input.trim())&&input.match(/\d+/g).every(n=>Number(n)>=1&&Number(n)<=49);
+  if (noUnit && (onlyNumberList||/[.、,，/\\\-·]\s*$/.test(selection)) && !/[鼠牛虎兔龙蛇马羊猴鸡狗猪头尾]/.test(selection)) {
     // Explicit combination context can resolve trailing amount by arity later.
-    return { selection, cents: toCents(last[1]), explicit: false, ambiguousList: true };
+    return { selection, cents: stakeAmount(last[1]), explicit: false, ambiguousList: true };
   }
-  return { selection, cents: toCents(last[1]), explicit: false };
+  return { selection, cents: stakeAmount(last[1]), explicit: false };
 }
 
 function parseSelections(input, play, rule) {
@@ -443,9 +469,22 @@ function defaultNumberDrag(selection, play, input, rule) {
   return {ruleId:'R57',operations:operations.length,groups};
 }
 
+function zodiacDragAnimals(input) {
+  let body=cleanEdges(input).replace(/[:：]\s*$/,'').trim();
+  const brackets={'(':')','[':']','【':'】','〔':'〕','『':'』','「':'」'};
+  if(brackets[body[0]]){
+    if(body.at(-1)!==brackets[body[0]])problem('DAN_TUO','拖肖括号未配对，请完整列出被拖生肖');
+    body=body.slice(1,-1).trim();
+  }
+  if(!new RegExp(`^${animalPattern}肖?(?:[\\s、,，.·/]*${animalPattern}肖?)*$`).test(body))problem('DAN_TUO','拖号右侧需为明确生肖列表，请核对生肖、括号及连接词');
+  const animals=body.match(new RegExp(animalPattern,'g'));
+  if(new Set(animals).size!==animals.length)problem('DAN_TUO','被拖生肖重复，请明确重复份数或按组列出');
+  return animals;
+}
+
 function selectionDrag(selection, play, input, rule) {
   if (!/拖/.test(input)) return null;
-  const unsupported = '当前支持二中二或特串两组号码互拖、二中二单肖串多肖、单号拖尾、三中二双号拖尾数、二中二单尾拖生肖、二中二或特串一个或多个号码拖单生肖、特串单肖拖单肖、二连肖单肖拖生肖及三连肖双肖拖生肖；其他拖法请明确列出每组';
+  const unsupported = '当前支持二中二或特串两组号码互拖、二中二单肖串多肖、单号拖尾、三中二双号拖尾数、二中二单尾拖生肖、二中二或特串一个或多个号码拖一个或多个生肖、特串单肖拖一个或多个生肖、二连肖单肖拖生肖及三连肖双肖拖生肖；其他拖法请明确列出每组';
   if (/复式|胆拖/.test(input)) problem('DAN_TUO', unsupported);
   if (['linked-number-2-2','special-pair'].includes(play.type) && !new RegExp(`${animalPattern}|尾`).test(selection)) {
     const label = play.type === 'special-pair' ? '特串' : '二中二';
@@ -550,19 +589,21 @@ function selectionDrag(selection, play, input, rule) {
     return {...(play.size===2?{ruleId:'R33',anchor:anchors[0]}:{ruleId:'R41',anchors}),animals,
       ...(repeatedAnimals.length?{repeatedAnimals}:{}),groups:animals.map(animal=>[...anchors,animal])};
   }
-  const match = cleanEdges(selection).match(new RegExp(`^([^拖]+)拖\\s*(${animalPattern})\\s*(?:肖)?\\s*[:：]?$`));
+  const match = cleanEdges(selection).match(/^([^拖]+)拖\s*(.+?)\s*[:：]?$/);
   if (!['linked-number-2-2', 'special-pair'].includes(play.type) || !match) problem('DAN_TUO', unsupported);
   if (/(?:各|每)(?:肖|尾|个?(?:号码?|数字|数))/.test(input)) problem('BASIS_CONFLICT', `${play.label}拖号按每组计费，请写“各10”或“每组10”，不能按每肖或每号计费`);
   let body=cleanEdges(match[1]);
   if(body.startsWith('(')&&body.endsWith(')'))body=cleanEdges(body.slice(1,-1));
   if(!/^\d+\s*号?(?:[\s,，.、/·-]+\d+\s*号?)*$/.test(body))problem('DAN_TUO','拖生肖前侧需为明确号码列表，例如“01.13.49串狗二连一组五十”');
-  const tokens=body.match(/\d+/g),anchors=tokens.map(Number),animal=match[2];
+  const tokens=body.match(/\d+/g),anchors=tokens.map(Number),animals=zodiacDragAnimals(match[2]),animal=animals[0];
   if(tokens.some(n=>n.length>2)||anchors.some(n=>n<1||n>49))problem('NUMBER_RANGE','拖生肖号码须为01–49，不拆分或补造号码');
   if(new Set(anchors).size!==anchors.length)problem('DAN_TUO','拖生肖前侧有重复号码，请明确重复份数或按组列出');
-  const numbers=rule.zodiac[animal],excluded=anchors.filter(n=>numbers.includes(n));
+  const numbers=animals.flatMap(a=>rule.zodiac[a]),excluded=anchors.filter(n=>numbers.includes(n));
   const groups=anchors.flatMap(anchor=>numbers.filter(number=>number!==anchor).map(number=>[anchor,number]));
   const keys=groups.map(group=>[...group].sort((a,b)=>a-b).join(','));
   if(new Set(keys).size!==groups.length)problem('DAN_TUO','两侧号码重叠造成同一组重复，请明确重复份数或按组列出');
+  if(!groups.length)problem('INSUFFICIENT_SELECTION','拖号没有可组成的不同号码，请核对两侧选号');
+  if(animals.length>1)return {ruleId:'R70',anchors,animals,numbers,excluded,groups};
   if(anchors.length===1){
     const anchor=anchors[0];
     return {ruleId:play.type==='special-pair'?'R34':'R30',anchor,animal,numbers:numbers.filter(n=>n!==anchor),excluded,groups};
@@ -570,22 +611,36 @@ function selectionDrag(selection, play, input, rule) {
   return {ruleId:'R63',anchors,animal,numbers:[...numbers],excluded,groups};
 }
 
-// Two named zodiac pools in a special pair cross with each other. Keep each
+// A named zodiac pool crosses the zodiac pools on the other side. Keep each
 // actual pair for settlement; flattening them would add same-zodiac wagers.
 // Explicit 复式 and explicit number groups retain their existing semantics.
 function specialPairZodiacCross(selection, play, input, rule) {
   if (play.type !== 'special-pair' || play.combinationRequested || /复式|胆拖/.test(input)) return null;
   const dragged = /拖/.test(input);
   const pattern = dragged
-    ? `^(${animalPattern})\\s*肖?\\s*拖\\s*(${animalPattern})\\s*肖?\\s*[:：]?$`
+    ? `^(${animalPattern})\\s*肖?\\s*拖\\s*(.+?)\\s*[:：]?$`
     : `^(${animalPattern})[\\s,，.、/·]*(${animalPattern})$`;
   const match = cleanEdges(selection).match(new RegExp(pattern));
   if (!match) return null;
-  const animals = match.slice(1);
-  if (animals[0] === animals[1]) problem('GROUP_SIZE', '特串生肖对碰需要两个不同生肖，请核对生肖或明确列出号码分组');
+  const animals = [match[1],...(dragged?zodiacDragAnimals(match[2]):[match[2]])];
+  if (animals.slice(1).includes(animals[0])) problem(animals.length===2?'GROUP_SIZE':'DAN_TUO', '特串拖肖两侧不能含相同生肖，请核对生肖或明确列出号码分组');
   if (/(?:各|每)(?:肖|尾|个?(?:号码?|数字|数))/.test(input)) problem('BASIS_CONFLICT', '特串生肖对碰按每组号码计费，请写“每组2”或“各2”，不能按每肖或每号计费');
-  const numbers = animals.map(animal => [...rule.zodiac[animal]]);
-  return { ruleId:dragged?'R45':'R43', animals, numbers, groups:numbers[0].flatMap(left => numbers[1].map(right => [left, right])) };
+  const numbers = [[...rule.zodiac[animals[0]]],animals.slice(1).flatMap(animal=>rule.zodiac[animal])];
+  return { ruleId:animals.length>2?'R69':dragged?'R45':'R43', animals, numbers, groups:numbers[0].flatMap(left => numbers[1].map(right => [left, right])) };
+}
+
+function specialPairOperations(selection, play, input, rule) {
+  if(play.type!=='special-pair')return null;
+  const operations=selection.split(/[、,，]+/).map(cleanEdges).filter(Boolean);
+  if(operations.length<2||!operations.every(part=>part.includes('拖')))return null;
+  // Each separately purchased operation retains its own pairs, including
+  // repeated pairs purchased again in another operation.
+  const groups=operations.flatMap(part=>{
+    const operation=specialPairZodiacCross(part,play,input,rule)||waveNumberDrag(part,play,input,rule)||selectionDrag(part,play,input,rule);
+    if(!operation)problem('DAN_TUO','特串分项需完整列明两侧选号');
+    return operation.groups;
+  });
+  return {ruleId:'R71',operations:operations.length,groups};
 }
 
 function resolveBet(input, state, rule) {
@@ -593,15 +648,24 @@ function resolveBet(input, state, rule) {
   if(perZodiac){
     const packages=perZodiac.animals.map(animal=>resolveBet(`包${animal}${perZodiac.amount}`,state,rule));
     const result=packages.flatMap(p=>p.result).map(b=>({...b,semantic:{...b.semantic,ruleId:'R28'}}));
-    return {result,play:packages.at(-1).play};
+    return {result,play:packages.at(-1).play,decimalAmounts:packages.flatMap(p=>p.decimalAmounts)};
   }
   const parsed = takePlay(input, state.play, true);
+  // In a resolved special-pair drag, the user's 每个数 means each resulting
+  // pair. Normalize this unit only after resolving the explicit/inherited play;
+  // ordinary per-number bets and explicit 每号 conflicts retain their meaning.
+  if(parsed.plays.length===1&&parsed.plays[0].type==='special-pair'&&/拖/.test(parsed.text)&&/每个数/.test(parsed.text)){
+    input=input.replace(/每个数/g,'每组');
+    parsed.text=parsed.text.replace(/每个数/g,'每组');
+    parsed.evidence=parsed.evidence.map(e=>e.quote==='每个数'?{...e,ruleId:'R72',basis:'每组'}:e);
+  }
   if (parsed.plays.length===1 && ['linked-number-2-2','special-pair'].includes(parsed.plays[0].type) && /拖/.test(parsed.text)
       && !new RegExp(`${animalPattern}|尾`).test(parsed.text) && !/各|每|组|买|下|落|加|=/.test(parsed.text)
       && !new RegExp(`${amountPattern}\\s*[元米块斤钱]\\s*$`).test(cleanEdges(parsed.text))) {
     problem('MISSING_AMOUNT', '号码互拖缺少明确单价，请补充“各注5”等金额', true);
   }
-  const { selection: amountSelection, cents, ambiguousList } = takeAmount(parsed.text,parsed.packageSelection);
+  const { selection: amountSelection, cents, ambiguousList, amountToken } = takeAmount(parsed.text,parsed.packageSelection);
+  const decimalAmounts=/\d\.\d/.test(amountToken||'')?[amountToken]:[];
   if (parsed.packageSelection && amountSelection.replace(/[\s:：,，。()（）]/g, '') !== parsed.packageSelection) problem('PACKAGE_SELECTION', `包${parsed.packageSelection}请单独写总额，其他号码或分类请另写一笔`);
   // Explicit number categories joined by + share the price but remain separate
   // stakes. Their overlap is intentional and must be added, not deduplicated.
@@ -609,18 +673,19 @@ function resolveBet(input, state, rule) {
   const numberCategory = new RegExp(`^(?:${animalPattern}(?:\\s*${animalPattern})*|[红蓝绿]波)\\s*(?:号码|数字|数)\\s*[:：]?$`);
   if (numberCategories.length > 1 && numberCategories.every(part => numberCategory.test(part))) {
     if (parsed.plays.length !== 1 || parsed.plays[0].type !== 'special-number' || /(?:各|每)(?:肖|尾|组|注|连)/.test(input)) problem('BASIS_CONFLICT', '生肖数与波色数按每号特码计费，请保留每号金额');
-    const price = `${Math.floor(cents/100)}.${String(cents%100).padStart(2,'0')}`;
+    const price = String(cents/100);
     const result = numberCategories.flatMap(part => resolveBet(`特码 ${part} 每号${price}元`, state, rule).result)
       .map(b => ({...b,semantic:{...b.semantic,ruleId:'R35',evidence:parsed.evidence}}));
-    return {result,play:parsed.plays[0]};
+    return {result,play:parsed.plays[0],decimalAmounts};
   }
   const result = [];
   for (const declaredPlay of parsed.plays) {
     const play = { ...declaredPlay };
     const tailSelection = expandLinkedTailGroups(amountSelection, play);
     const selection = expandLinkedZodiacGroups(tailSelection, play);
-    const cross = specialPairZodiacCross(selection, play, input, rule);
-    const drag = cross ? null : waveNumberDrag(selection,play,input,rule) || defaultNumberDrag(selection,play,input,rule) || selectionDrag(selection, play, input, rule);
+    const separate = specialPairOperations(selection,play,input,rule);
+    const cross = separate ? null : specialPairZodiacCross(selection, play, input, rule);
+    const drag = separate || (cross ? null : waveNumberDrag(selection,play,input,rule) || defaultNumberDrag(selection,play,input,rule) || selectionDrag(selection, play, input, rule));
     const grouped = drag || cross;
     if (['R53','R54','R55'].includes(grouped?.ruleId)) play.label='二中二';
     if (/拖/.test(input) && parsed.plays.length !== 1) problem('DAN_TUO', '拖号请单独声明一种玩法，不混合其他玩法');
@@ -675,7 +740,7 @@ function resolveBet(input, state, rule) {
     if (!Number.isSafeInteger(totalCents)) problem('AMOUNT_OVERFLOW', '金额超出精确计算范围');
     result.push({ play: play.label, playType: play.type, size: play.size, basis: play.basis, values, groups, mode, count, unitCents, perMarketCents, totalCents, ...(drag ? {drag:dragDetail} : {}), ...(cross ? {zodiacCross:crossDetail} : {}), ...(parsed.packageSelection ? {allocation:{method:'equal-total',source:'包'+parsed.packageSelection,totalCents:cents,count}} : {}), warnings, expansions: selected.expansions, semantic:{version:SEMANTIC_VERSION,ruleId:grouped?grouped.ruleId:selection!==tailSelection?'R32':tailSelection!==amountSelection?'R20':selected.expansions.some(e=>e.kind==='head-parity')?'R36':parsed.semanticRule,evidence:parsed.evidence,inherited:!!declaredPlay.inherited, origin:parsed.explicit?'explicit':declaredPlay.inherited?'inherited':'default'} });
   }
-  return { result, play: parsed.explicit ? parsed.plays[parsed.plays.length - 1] : state.play ? {...state.play, declaration:false} : null };
+  return { result, decimalAmounts, play: parsed.explicit ? parsed.plays[parsed.plays.length - 1] : state.play ? {...state.play, declaration:false} : null };
 }
 
 function splitClauses(text) {
@@ -696,7 +761,7 @@ function splitClauses(text) {
     // complete play token, and merge duplicate endpoints before a currency.
     const overlapping=singleZodiacs.find(t=>t.start<end&&end<t.end&&/^\s*(?:[,，;；。/]|$)/.test(text.slice(t.end)));
     if(overlapping)end=overlapping.end;
-    const currency=text.slice(end).match(/^\s*[元米块斤钱]/);
+    const currency=text.slice(end).match(/^\s*[元米块斤钱]+/);
     if(currency)end+=currency[0].length;
     // "虎猪兔各十米一肖" declares the completed bet's single-zodiac
     // basis. Keep it attached; "一肖牛各20" starts a different bet.
@@ -709,12 +774,16 @@ function splitClauses(text) {
   for (const m of zodiacNumberAmounts(text)) addEnd(m.end);
   addEnds(new RegExp(explicitMoney.source + `\\s*[)）]?\\s*(?:${units})?`, 'g'));
   addEnds(new RegExp(`${amountPattern}\\s*[元米块斤钱]`, 'g'));
-  addEnds(new RegExp(`${animalPattern}\\s*\\d+(?:\\.\\d{1,2})?(?![\\d.]|连|有|友|肖|中)`, 'g'));
-  addEnds(new RegExp(`(?:[红蓝绿](?:波[单双大小]?|[单双大小])(?:波)?|合[单双]|[大小单双])\\s*\\d+(?:\\.\\d{1,2})?(?![\\d.])`, 'g'));
+  addEnds(new RegExp(`${animalPattern}\\s*\\d+(?:\\.\\d{1,2})?[十百千万]?(?![\\d.]|连|有|友|肖|中|[十百千万])`, 'g'));
+  addEnds(new RegExp(`(?:[红蓝绿](?:波[单双大小]?|[单双大小])(?:波)?|合[单双]|[大小单双])\\s*\\d+(?:\\.\\d{1,2})?[十百千万]?(?![\\d.]|[十百千万])`, 'g'));
   // A written currency unit completes an amount even when the next selection
   // starts immediately with a digit. Bare amounts still need the decimal guard.
   const slashAmountTail = new RegExp(`^\\s*/[\\s/]*${amountPattern}\\s*(?:${units}|(?=[,，;；]|$))`);
   const points = [...new Set(endings)].sort((a, b) => a - b).filter(end => {
+    // Unknown text attached to a price stays with that price. Splitting at
+    // “各十块” inside “各十块蚊” would accept a wager before its error.
+    const attached=text.slice(end).match(/^[\p{Script=Han}A-Za-z]+/u)?.[0];
+    if(attached&&cleanBetText(attached).text.trim()!==attached)return false;
     if (end >= text.length || /[元米块斤钱]/.test(text[end - 1])) return true;
     // 马拖虎20各50 has one explicit price. Do not detach 20 as a second
     // price and silently accept part of an ambiguous selection.
@@ -731,10 +800,19 @@ function splitClauses(text) {
     }
     // Keep "各1/2米" together so takeAmount rejects the ambiguous price.
     // "各1 / 06各2米" still has two complete, explicit amounts.
-    const sentenceDot=/^\.\s+(?=\d|[鼠牛虎兔龙蛇马羊猴鸡狗猪])/.test(text.slice(end));
+    // A dot before the next zodiac starts another bet even without a space.
+    // A digit immediately after the dot remains part of a decimal amount.
+    const sentenceDot=/^\.(?:\s+(?=\d)|\s*(?=[鼠牛虎兔龙蛇马羊猴鸡狗猪]))/.test(text.slice(end));
     const separatedPrice=/\s/.test(text[end-1])||new RegExp(`[${CN}]$`).test(text.slice(0,end).trim())&&text[end]==='.';
     return (sentenceDot || separatedPrice || !/[\d.]/.test(text[end])) && !slashAmountTail.test(text.slice(end));
   });
+  // Keep a malformed price in its own clause when the next comma-separated
+  // clause has another explicit price. An error must not swallow that bet.
+  for(const separator of text.matchAll(/[,，;；]/g)){
+    const start=Math.max(0,...points.filter(p=>p<=separator.index));
+    const previous=text.slice(start,separator.index),next=text.slice(separator.index+1);
+    if(new RegExp(explicitMoney.source).test(previous)&&/^[\s]*[\d鼠牛虎兔龙蛇马羊猴鸡狗猪]/.test(next)&&new RegExp(explicitMoney.source).test(next))points.push(separator.index+1);
+  }
   // Keep a complete but unpriced 特串 clause visible on its own. It cannot
   // borrow the next bet's price merely because both share a physical line.
   for(const m of text.matchAll(/[。;；]/g)){
@@ -906,6 +984,41 @@ function numberContinuationScopes(lines,defaultPlayer) {
   return scopes;
 }
 
+function postfixGroupScopes(lines,defaultPlayer){
+  const scopes=new Map();
+  for(let end=0;end<lines.length;end++){
+    if(senderHeader(lines[end],defaultPlayer))continue;
+    const footer=normalize(cleanBetText(normalizeFinancial(lines[end])).text).trim();
+    if(!/不中|(?:二|两|2)(?:中(?:二|两|2)|连)/.test(footer))continue;
+    const market=marketInfo(footer);let parsed,priced;
+    try{
+      parsed=takePlay(cleanEdges(market.text),null,true);
+      if(!parsed.explicit||parsed.plays.length!==1||!['linked-number-2-2','not-hit'].includes(parsed.plays[0].type))continue;
+      priced=takeAmount(parsed.text);
+      if(!priced.explicit||cleanEdges(priced.selection.replace(/(?:各|每)(?:组|注)?|一组|组/g,'')))continue;
+    }catch{continue;}
+    const rows=[];let start=end;
+    while(start>0){
+      const raw=lines[start-1];
+      if(!raw.trim()||senderHeader(raw,defaultPlayer))break;
+      let body=normalize(raw).trim(),serial=null;
+      const ordinal=body.match(/^([1-9]\d*)[.)、]\s+(.+)$/);
+      if(ordinal){serial=Number(ordinal[1]);body=ordinal[2];}
+      if(!/^[\d\s.,，、/\\·|｜-]+$/.test(body))break;
+      rows.unshift({body,serial});start--;
+    }
+    if(!rows.length)continue;
+    const groups=rows.flatMap(row=>row.body.split(/[|｜]/).map(part=>part.trim()));
+    if(groups.length<2)continue;
+    const serials=rows.map(row=>row.serial);
+    const invalidSerial=serials.some(n=>n!==null)&&serials.some((n,i)=>n!==i+1);
+    scopes.set(start,{start,end,markets:market.markets,play:parsed.plays[0],groups,
+      error:invalidSerial?'分组序号不连续或与选号混写，请核对每组边界':null,
+      text:parsed.plays[0].label+' '+groups.map(group=>'('+group+')').join(' ')+' 每组'+priced.amountToken+'元'});
+  }
+  return scopes;
+}
+
 export function parseDocument(rawText, options = {}) {
   const rule = ruleForDate(options.businessDate || today());
   const fileId = options.id || options.name || 'document';
@@ -916,6 +1029,7 @@ export function parseDocument(rawText, options = {}) {
   const closingMarkets=closingMarketScopes(lines,options.defaultPlayer);
   const paragraphMarkets=paragraphMarketScopes(lines,options.defaultPlayer);
   const continuations=numberContinuationScopes(lines,options.defaultPlayer);
+  const postfixGroups=postfixGroupScopes(lines,options.defaultPlayer);
   const coverage = lines.map((raw, index) => ({ line: index + 1, raw, status: raw.trim() ? 'unhandled' : 'empty' }));
   const defaultSender = options.defaultPlayer?.trim() || (options.name?.trim() ? `本单玩家（${options.name.trim()}）` : '本单玩家');
   const state = { sender: defaultSender, playerId: options.defaultPlayer?.trim() || `document:${fileId}:player`, markets: ['新'], marketSource: null, play: null, playSource:null, senderSegment: 0 };
@@ -953,7 +1067,7 @@ export function parseDocument(rawText, options = {}) {
       `第${first}行${scope === messageBets ? '起的合计范围' : '这笔投注'}原属${inherited}，投注后出现“${quote}”（${label(markets)}），市场归属有争议；请将市场写在这笔投注前`,
       'error', {affectedBetIds,marketLine:line,marketChoices:[...new Set(conflicting.flatMap(b=>b.markets).concat(markets))],ruleId:'R27'});
   };
-  const process = (text, line, endLine, raw) => {
+  const process = (text, line, endLine, raw,postfixGroup) => {
     lastEntry = [];
     try {
       if(continuations.has(endLine-1)&&continuedNumberList(text)&&takePlay(text,state.play).plays.every(p=>['special-number','flat-number','linked-number-3-3'].includes(p.type))) {
@@ -964,12 +1078,17 @@ export function parseDocument(rawText, options = {}) {
       const parsed = resolveBet(text, state, rule);
       for (const item of parsed.result) {
         if(item.semantic.inherited&&state.playSource)item.semantic.declaration={...state.playSource};
+        if(postfixGroup){item.semantic.ruleId='R74';item.semantic.declaration={line:endLine,body:lines[endLine-1]};}
         const id = `${fileId}:${line}:${bets.length}`;
-        if(item.semantic.evidence.length){const rawEvidence=item.semantic.evidence.some(e=>e.ruleId==='R51')?zodiacBasisEvidence(raw):numberBasisEvidence(raw);item.semantic.evidence=rawEvidence?[{...rawEvidence,source:'original'}]:item.semantic.evidence.map(e=>({...e,source:'normalized'}));}
+        if(item.semantic.evidence.length){
+          const groupBasis=item.semantic.evidence.some(e=>e.ruleId==='R72');
+          const rawEvidence=item.semantic.evidence.some(e=>e.ruleId==='R51')?zodiacBasisEvidence(raw):numberBasisEvidence(raw);
+          item.semantic.evidence=rawEvidence?[{...rawEvidence,...(groupBasis?{ruleId:'R72',basis:'每组'}:{}),source:'original'}]:item.semantic.evidence.map(e=>({...e,source:'normalized'}));
+        }
         const sharedPrice=continuations.get(line-1)===endLine&&endLine>line;
         const groupedRows=sharedPrice&&item.playType==='linked-number-3-3';
         if(groupedRows)item.semantic.ruleId='R49';
-        const bet = { ...item, ...(sharedPrice?{continuation:{ruleId:groupedRows?'R49':'R19',...(groupedRows?{kind:'groups'}:{}),amountLine:endLine}}:{}), id, fileId, fileName, player: state.sender, playerId: state.playerId, assigned: true, senderSegment: state.senderSegment,
+        const bet = { ...item, ...(postfixGroup?{continuation:{ruleId:'R74',kind:'groups',amountLine:endLine}}:sharedPrice?{continuation:{ruleId:groupedRows?'R49':'R19',...(groupedRows?{kind:'groups'}:{}),amountLine:endLine}}:{}), id, fileId, fileName, player: state.sender, playerId: state.playerId, assigned: true, senderSegment: state.senderSegment,
           messageIndex, markets: [...state.markets], marketSource: state.marketSource, raw, normalized: text, line, endLine, businessDate: rule.date, lunarYear: rule.lunarYear, ruleVersion: rule.version, status: 'parsed',
           marketEntries: state.markets.map(market => ({ id: `${id}:${market}`, market, amountCents: item.perMarketCents, settlementStatus: 'unsettled', payoutCents: null })) };
         bets.push(bet); messageBets.push(bet); sinceCheck.push(bet); sectionBets.push(bet); marketBets.push(bet); lastEntry.push(bet);
@@ -977,6 +1096,7 @@ export function parseDocument(rawText, options = {}) {
       if(parsed.result.some(b=>b.semantic.origin==='explicit'))state.playSource={line,body:contexts.find(c=>c.line===line)?.body||raw};
       state.play = parsed.play;
       mark(line, endLine, 'parsed');
+      if(parsed.decimalAmounts.length)addIssue(line,endLine,raw,'DECIMAL_AMOUNT',`金额含小数点（${[...new Set(parsed.decimalAmounts)].join('、')}），已正常计入，请核对原文`,'warning',{affectedBetIds:lastEntry.map(b=>b.id),clause:text});
       return null;
     } catch (e) {
       if (!(e instanceof ParseProblem)) { addIssue(line, endLine, raw, 'INVALID_AMOUNT', e.message); return null; }
@@ -989,6 +1109,22 @@ export function parseDocument(rawText, options = {}) {
 
   for (let index = 0; index < lines.length; index++) {
     const line = index + 1, original = lines[index];
+    const postfix=postfixGroups.get(index);
+    if(postfix){
+      flush();
+      const endLine=postfix.end+1,raw=lines.slice(index,endLine).join('\n');
+      const conflict=state.play?.declaration&&(state.play.type!==postfix.play.type||state.play.size!==postfix.play.size);
+      const marketConflict=postfix.markets.length&&state.marketSource&&state.markets.join()!==postfix.markets.join();
+      if(postfix.error||conflict||marketConflict){
+        addIssue(line,endLine,raw,postfix.error?'GROUP_SIZE':conflict?'PLAY_CONFLICT':'TRAILING_MARKET',postfix.error||'分组后的市场或玩法与前文明确声明冲突，请明确本组采用的声明','error',{ruleId:'R74'});
+      }else{
+        if(postfix.markets.length){state.markets=[...postfix.markets];state.marketSource=endLine;}
+        for(let n=index;n<=postfix.end;n++)contexts.push({line:n+1,playerId:state.playerId,markets:[...state.markets],play:postfix.play.label,playDeclaration:true,playSource:{line:endLine,body:lines[postfix.end]},marketSource:state.marketSource,messageIndex,body:lines[n]});
+        pending=process(postfix.text,line,endLine,raw,postfix);
+        state.playSource={line:endLine,body:lines[postfix.end]};
+      }
+      index=postfix.end;continue;
+    }
     if (!original.trim()) {
       // R38/R42: a physical blank line starts a fresh market/play context.
       // Preserve the player and total-check scopes. An unfinished bet cannot
@@ -1018,8 +1154,11 @@ export function parseDocument(rawText, options = {}) {
     const issuePrefix=leadingIssuePrefix(body);
     if(issuePrefix){meta(line,issuePrefix.quote,'期号备注');Object.assign(metadata.at(-1),{ruleId:'R37',ignored:true});}
     if (prepared.ignored.length) meta(line, prepared.ignored.join(' '), '无关文字');
-    if (!text) continue;
-    if (onlyNoise(text) || nonBet(text)) { meta(line, original); continue; }
+    if (!text) { flush(); continue; }
+    if(/^平\s*[:：]/.test(text)){
+      flush();addIssue(line,line,original,'PLAY_AMBIGUOUS','“平”未明确是平码、平特肖还是其他平特玩法，请补写完整玩法；不作为新玩家或特码计入','error',{ruleId:'R77'});continue;
+    }
+    if (onlyNoise(text) || nonBet(text)) { flush(); meta(line, original); continue; }
     if (/取消|作废|撤回|撤单|改成|改为|不要|不买|不算|减半|翻倍|加倍|一半|半价/.test(text)) {
       flush();
       messageBets.forEach(b => { b.status = 'review'; mark(b.line, b.endLine, 'review'); });
@@ -1035,6 +1174,8 @@ export function parseDocument(rawText, options = {}) {
       return ' ';
     });
     const counts = [];
+    const leadingCount=text.match(/^([1-9]\d{0,2})\s*码(?=\s*\d)/);
+    if(leadingCount){counts.push({n:Number(leadingCount[1]),kind:'码'});text=text.slice(leadingCount[0].length);}
     text = text.replace(/[（(]?\s*(?:(?:一共|共)\s*(\d+|[一二三四五六七八九十两]+)\s*(码|个|组)|([一二三四五六七八九十两]+)组(?=\s*(?:各|每)))\s*[）)]?/g, (_, n, kind,groupCount) => { counts.push({ n: chineseNumber(n||groupCount), kind:kind||'组' }); return ' '; });
     const sum = text.match(new RegExp(`(?:总合计|合计|总共|共计|一共|共|等于|总|计|合)\\s*[:：=]?\\s*(${amountPattern})\\s*(?:${units})?`));
     const bareSum = text.match(new RegExp(`^[\\s。.,，]*[=＝]\\s*(${amountPattern})\\s*(?:${units})?[\\s。.,，]*$`));
@@ -1130,6 +1271,7 @@ export function parseDocument(rawText, options = {}) {
       meta(line, suffix.quote, '尾部市场');
     }
     if (declared) {
+      flush();
       meta(line, declared[0], '金额声明');
       if(declared===inlineSum)Object.assign(metadata.at(-1),{ruleId:'R50',inlineEquation:true});
       const expected = Math.round(chineseNumber(declared[1]) * 100);

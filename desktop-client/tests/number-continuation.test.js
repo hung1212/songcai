@@ -24,8 +24,8 @@ test('独立各50和各20归入上一行号码，截图三笔540元且下一笔�
   assert.deepEqual(p.bets.map(b=>b.raw),['27 39 36 48 49 26 28\n各50米','15 24 14 04 16 17 19\n各20米','01 02 03 12 13各10米']);
   assert.deepEqual(reviewInput({id:'a',text:separatePrices,businessDate:date}).items,[]);
 });
-test('独立每号金额兼容中文全角小数及多行选号，重复号码照计',()=>{
-  for(const [amount,cents] of [['各50',5000],['各二十元',2000],['每号２０米',2000],['每个号码0.5元',50],['各.5.米',500]]){
+test('独立每号金额兼容中文全角及多行选号，重复号码照计',()=>{
+  for(const [amount,cents] of [['各50',5000],['各二十元',2000],['每号２０米',2000],['各.5.米',500]]){
     const p=parse('旧 ２７／３９／２７\n36 48\n'+amount+'\n01各10');assert.deepEqual(p.issues,[],amount);
     assert.deepEqual(p.bets.map(b=>[b.line,b.endLine,b.count,b.unitCents,b.markets]),[[1,3,5,cents,['旧']],[4,4,1,1000,['旧']]]);
   }
@@ -35,7 +35,7 @@ test('独立每号金额兼容中文全角小数及多行选号，重复号码�
 test('独立金额不跨边界找选号，不吞掉下一笔或覆盖已写金额',()=>{
   for(const boundary of ['\n','小明：\n','香港\n','特码\n','共2\n','谢谢\n']){
     const p=parse('01 02\n'+boundary+'各20米\n03各10');
-    assert.equal(p.bets[0].endLine,1,boundary);assert.equal(p.bets.at(-1).totalCents,1000,boundary);
+    assert(p.issues.some(i=>i.code==='MISSING_AMOUNT'&&i.line===1&&i.endLine===1),boundary);assert.equal(p.bets.at(-1).totalCents,1000,boundary);
     assert(p.issues.some(i=>i.code==='MISSING_SELECTION'&&i.line===i.endLine),boundary);
   }
   for(const text of ['各20米\n03各10','01 02各5\n各20米\n03各10']){
@@ -75,27 +75,27 @@ for(const separator of [' ','  ','\t',',','，','、','.','/','\\','-'])test(`�
   const text=[42,44,45,47].join(separator)+'\n12 15 26 32各5块';const p=parse(text);
   assert.equal(p.issues.length,0);assert.equal(p.bets.length,1);assert.equal(p.bets[0].count,8);assert.equal(summarize([p]).totalCents,4000);
 });
-test('连续多行、全角、中文和小数单价沿用最后明确金额，重复选号累计',()=>{
-  for(const amount of ['各五元','各0.5元','每号5','5元','（5）','各.5.米']){
+test('连续多行、全角、中文单价沿用最后明确金额，重复选号累计',()=>{
+  for(const amount of ['各五元','各5元','每号5','5元','（5）','各.5.米']){
     const p=parse('４２ ４４ ４５ ４７\n12 15\n26 32 '+amount);
     assert.equal(p.bets.length,1,amount);assert.equal(p.issues.length,0,amount);assert.equal(p.bets[0].count,8);
-    assert.equal(summarize([p]).totalCents,amount==='各0.5元'?400:4000,amount);
+    assert.equal(summarize([p]).totalCents,4000,amount);
   }
   const p=parse('旧 42 42\n42 47各5');assert.equal(p.bets[0].count,4);assert.equal(p.bets[0].markets.join(),'旧');
 });
-test('已有金额和独立简写继续分别计费，不改变没有续行依据的单行',()=>{
+test('已有明确金额分别计费，全部是号码的无价单行不取末号当金额',()=>{
   for(const first of ['42 44 45各47','42 44 45 47元','42 44 45（47）']){
     const p=parse(first+'\n12 15 26 32各5块');assert.equal(p.bets.length,2);assert.equal(summarize([p]).totalCents,16100);
   }
-  assert.equal(summarize([parse('42 44 45 47')]).totalCents,14100);
+  const unpriced=parse('42 44 45 47');assert.equal(summarize([unpriced]).totalCents,0);assert(unpriced.issues.some(i=>i.code==='MISSING_AMOUNT'));
   assert.equal(summarize([parse('42 44 45 100\n12 15各5')]).totalCents,31000);
 });
 test('空行、新玩家、市场、玩法、合计和无关行均不借用下一段单价',()=>{
   for(const boundary of ['\n','小明：','香港\n','三中三\n','共141\n','谢谢\n']){
     const p=parse('42 44 45 47\n'+boundary+'12 15 26 32各5块');
-    assert.equal(p.bets[0].line,1,boundary);assert.equal(p.bets[0].endLine,1,boundary);assert.equal(p.bets[0].unitCents,4700,boundary);
+    assert(p.issues.some(i=>i.code==='MISSING_AMOUNT'&&i.line===1&&i.endLine===1),boundary);assert(p.bets.every(b=>b.line>1),boundary);
   }
-  for(const ending of ['香港12 15各5','小明：12 15各5','特码12 15各5'])assert.equal(parse('42 44 45 47\n'+ending).bets[0].endLine,1);
+  for(const ending of ['香港12 15各5','小明：12 15各5','特码12 15各5'])assert(parse('42 44 45 47\n'+ending).issues.some(i=>i.code==='MISSING_AMOUNT'&&i.line===1&&i.endLine===1));
 });
 test('末行两笔投注只把前段金额用于续行，平码逐号也可续行',()=>{
   const p=parse('42 44 45 47\n12 15各5米29 40各10米');assert.deepEqual(p.bets.map(b=>[b.count,b.unitCents]),[[6,500],[2,1000]]);

@@ -2,7 +2,7 @@ import { MARKETS, ruleForDate } from './rules.js';
 import { HKJC_RESULTS_QUERY } from './hkjc-query.js';
 
 export const DRAW_SOURCES = [
-  { id: 'lamlhc-old', name: 'lamlhc.com · 老澳门', markets: ['旧'], format: 'lamlhc', provider: 'lamlhc', page: 'https://www.lamlhc.com/result', note: '已核对2026277期07,12,49,19,23,08+48；读取页面最近5期，生肖由本软件按农历计算。' },
+  { id: 'lamlhc-old', name: 'lamlhc.com · 老澳门', markets: ['旧'], format: 'lamlhc', provider: 'lamlhc', page: 'https://www.lamlhc.com/result', note: '读取原站最近5期；域名解析或证书异常时通过安全DNS重试，始终校验原域名证书。生肖由本软件按农历计算。' },
   ...['新','旧','港'].flatMap((market,i) => [
     { id: `pengsai-${['new','old','hk'][i]}`, name: `彭赛 · ${['新澳门','老澳门','香港'][i]}`, markets: [market], format: 'bridge', provider: 'pengsai', channel: ['newMacau','oldMacau','hk'][i], endpoint: 'https://x.pengsai.pro/fetch_lottery.php', page: 'https://x.pengsai.pro/', note: '页面最近号码与用户确认一致；接口仅接收带日期的完整记录，不推算无日期历史。' },
     { id: `liucai-${['new','old','hk'][i]}`, name: `六彩聚 · ${['新澳门','老澳门','香港'][i]}`, markets: [market], format: i === 0 ? 'macaujc' : 'bridge', provider: i === 0 ? 'macaujc' : 'pengsai', channel: ['macaujc2','oldMacau','hk'][i], type: i === 0 ? '8' : undefined, endpoint: 'https://api.pengsai.pro/fetch_lottery.php', page: 'https://liucaiju.com/', note: i === 0 ? '网页使用macaumarksix接口，与macaujc.com同源。' : '网页使用彭赛接口，与彭赛同源，不重复计算核对来源。' },

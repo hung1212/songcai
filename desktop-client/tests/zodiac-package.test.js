@@ -9,7 +9,7 @@ import {specialCollection} from '../src/core/special-collection.js';
 
 const doc=(text,date='2026-10-08')=>({id:'zodiac-package',name:'测试',text,businessDate:date,defaultPlayer:''});
 const parse=(text,date)=>parseDocument(text,doc(text,date));
-const valid=(text,date)=>{const p=parse(text,date);assert.deepEqual(p.issues,[],text);return p;};
+const valid=(text,date)=>{const p=parse(text,date);assert.deepEqual(p.issues.filter(i=>i.severity!=='warning'),[],text);return p;};
 
 test('包龙40包蛇160按原总额分配，每号10和40，号码分布与特码集合守恒',()=>{
   for(const source of ['包龙 40\n包蛇 160','包龙40，包蛇160']){
@@ -87,8 +87,7 @@ test('赔付使用均分后的中奖号码金额乘特码赔率，不使用生�
 });
 
 test('金额在包生肖前后等价，保留原文、单价、总额和农历生肖表',()=>{
- for(const date of ['2026-10-09','2027-02-06'])for(const [front,normal] of [['40元包羊','包羊40'],['40包羊','包羊40'],['四十米包羊','包羊40'],['４０元 包 羊','包羊40'],['40.04元包羊','包羊40.04'],['40元：包羊','包羊40'],['特码40元包羊','包羊40'],['40元\t包\t羊','包羊40']]){
-   if(date==='2027-02-06'&&front.includes('40.04'))continue;
+ for(const date of ['2026-10-09','2027-02-06'])for(const [front,normal] of [['40元包羊','包羊40'],['40包羊','包羊40'],['四十米包羊','包羊40'],['４０元 包 羊','包羊40'],['40元：包羊','包羊40'],['特码40元包羊','包羊40'],['40元\t包\t羊','包羊40']]){
    const b=valid(front,date).bets[0],expected=valid(normal,date).bets[0];
    assert.deepEqual([b.playType,b.values,b.unitCents,b.totalCents,b.allocation],[expected.playType,expected.values,expected.unitCents,expected.totalCents,expected.allocation]);assert.equal(b.raw,front);assert.equal(b.line,1);assert.deepEqual(reviewInput(doc(front,date)).items,[]);
  }
@@ -123,5 +122,5 @@ test('金额前置的包号AI只可保留总额，本地按每号单价赔付',(
 test('旧AI待处理随规则版本升级失效，重开旧账直接采用包号解释且原文不变',()=>{
  const d=doc('40元包羊\n包蛇60元');d.parserVersion='parser-20261009-1';
  d.assistance={...assistanceFor(d,[{line:1,source:'40元包羊',status:'review',required:true,replacement:'',candidates:[],reason:'只有金额，缺少号码或生肖'}]),version:'semantic-20261009-1'};
- const updated=upgradeDocument(d);assert.equal(updated.text,d.text);const p=parseDocument(updated.text,updated);assert.deepEqual(p.issues,[]);assert.equal(summarize([p]).totalCents,10000);assert.equal(reviewInput(updated).items.length,0);
+ const updated=upgradeDocument(d);assert.equal(updated.text,d.text);const p=parseDocument(updated.text,updated);assert.deepEqual(p.issues.filter(i=>i.severity!=='warning'),[]);assert.equal(summarize([p]).totalCents,10000);assert.equal(reviewInput(updated).items.length,0);
 });

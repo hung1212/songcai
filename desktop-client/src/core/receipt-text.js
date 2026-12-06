@@ -73,8 +73,7 @@ export function receiptText(data,{showName=false,showSegments=false}={}){
   if(sum(rows.map(r=>r.payoutCents))!==card.winningPayoutCents)throw new Error('文字中奖明细与结算合计不一致');
   const lines=[];
   if(showName)lines.push(card.name);
-  for(const market of card.markets)lines.push(`${receiptMarketName(market.market)}${market.date?' · '+market.date:''}${market.issue?' · '+market.issue+'期':''}${market.drawState!=='available'?' · 开奖待补齐':''}`);
-  lines.push(`总投注：${money(card.stakeCents)}元`,'','中奖明细（投注 × 赔率 = 赔付）');
+  lines.push(`总投注：${money(card.stakeCents)}元`);
   if(!rows.length)lines.push(card.status==='pending'?'暂无已确认中奖明细':'无中奖');
   for(const row of rows){
     const market=card.markets.length>1?`【${receiptMarketName(row.market)}】`:'';
@@ -85,9 +84,9 @@ export function receiptText(data,{showName=false,showSegments=false}={}){
   }
   if(summarized)lines.push('注：部分组合明细未展开，按已保存的中奖合计列示。');
   const pending=card.status==='pending',prefix=pending?'已算':'';
-  lines.push('',`${prefix}中奖合计：${money(card.winningPayoutCents)}元`);
+  lines.push(`${prefix}中奖合计：${money(card.winningPayoutCents)}元`);
   if(card.refundCents)lines.push(`和局退回本金：${money(card.refundCents)}元`);
-  lines.push(`${prefix}退水：${money(card.rebateCents)}元`,`${prefix}合计返还：${money(card.payableCents)}元`,'');
+  if(card.rebateCents)lines.push(`${prefix}退水：${money(card.rebateCents)}元`);
   lines.push(card.netCents===null?`本单待结算：${result.pending}笔未结算，${result.issues.length}项待处理，暂不能确定应收／应付。`:card.netCents<0?`本单应收：${money(-card.netCents)}元`:card.netCents>0?`本单应付：${money(card.netCents)}元`:'本单持平：0元');
   if(showSegments){lines.push('','分段投注：');for(const row of receiptSegmentRows(inputs,result))lines.push(`${row.index}：${money(row.stakeCents)}`);}
   return lines.join('\n');

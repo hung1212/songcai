@@ -9,7 +9,7 @@ import {highlightText} from '../src/core/highlight.js';
 const source='新澳门三中二:11.33拖5尾，组10米。',groups=[5,15,25,35,45].map(n=>[11,33,n]);
 const doc=(text=source,businessDate='2026-10-14')=>({id:'tail-drag',name:'测试',text,businessDate,defaultPlayer:''});
 const parse=text=>parseDocument(text??source,doc(text));
-const valid=text=>{const p=parse(text);assert.deepEqual(p.issues,[],text);return p;};
+const valid=text=>{const p=parse(text);assert.deepEqual(p.issues.filter(i=>i.severity!=='warning'),[],text);return p;};
 
 test('三中二双号拖5尾明确五组每组10元共50元，保留原文并直接计账',()=>{
   const p=valid(),b=p.bets[0];assert.equal(p.bets.length,1);assert.equal(b.playType,'linked-number-3-2');assert.equal(senderHeader(source),null);
@@ -75,7 +75,7 @@ test('AI保留固定号、拖尾和原单价，不可改成号码池、其他玩
 test('新规则使旧AI错误解释失效，原文保留并自动计入50元，高亮不混淆尾数和金额',()=>{
   for(const status of ['review','failed','accepted']){
     const d=doc();d.parserVersion='parser-20261013-2';d.assistance={...assistanceFor(d,[{line:1,source,status,replacement:status==='accepted'?'新三中二11 33 5 15 25 35 45各10':''}]),version:'semantic-20261013-2'};
-    const upgraded=upgradeDocument(d),p=parseDocument(upgraded.text,upgraded);assert.equal(upgraded.text,source);assert.deepEqual(p.issues,[]);assert.deepEqual(p.bets[0].groups,groups);assert.equal(summarize([p]).totalCents,5000);assert.deepEqual(currentReviewItems(upgraded),[]);
+    const upgraded=upgradeDocument(d),p=parseDocument(upgraded.text,upgraded);assert.equal(upgraded.text,source);assert.deepEqual(p.issues.filter(i=>i.severity!=='warning'),[]);assert.deepEqual(p.bets[0].groups,groups);assert.equal(summarize([p]).totalCents,5000);assert.deepEqual(currentReviewItems(upgraded),[]);
   }
   const tokens=highlightText(source);assert.equal(tokens.map(t=>t.text).join(''),source);assert.deepEqual(tokens.filter(t=>t.kind==='play').map(t=>t.text),['三中二','拖']);assert.deepEqual(tokens.filter(t=>t.kind==='selection').map(t=>t.text),['11','33','5尾']);assert.deepEqual(tokens.filter(t=>t.kind==='amount').map(t=>t.text),['10']);
 });

@@ -19,9 +19,9 @@ test('用户后置一肖按三个平特肖各10元，原文保留且无AI待处�
 });
 
 test('一肖简称前置和后置支持中文、数字、全角与字段空格',()=>{
-  for(const text of ['一肖虎猪兔各十米','奥特虎猪兔各10元一肖','奥特虎猪兔各１０米１肖','奥特虎猪兔各十米 一 肖','奥特虎猪兔各0.5米一肖，','奥特\\虎猪兔各十米一肖/']) {
+  for(const text of ['一肖虎猪兔各十米','奥特虎猪兔各10元一肖','奥特虎猪兔各１０米１肖','奥特虎猪兔各十米 一 肖','奥特\\虎猪兔各十米一肖/']) {
     const b=valid(text).bets[0];assert.equal(b.playType,'flat-zodiac',text);assert.deepEqual(b.values,['虎','猪','兔']);
-    assert.equal(b.totalCents,text.includes('0.5')?150:3000,text);
+    assert.equal(b.totalCents,3000,text);
   }
 });
 

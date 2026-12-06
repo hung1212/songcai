@@ -4,7 +4,7 @@ import DrawBalls from './DrawBalls.vue';
 const props=defineProps({comparison:Object,busy:Boolean,readonly:Boolean});
 defineEmits(['adopt','open']);
 const labels={consistent:'多来源号码一致',conflict:'开奖不一致 · 待用户选择',single:'仅一个数据来源',manual:'仅人工录入记录',missing:'暂无当日开奖'};
-const stateLabels={failed:'读取失败',available:'有本期记录',missing:'没有本期记录',unchecked:'尚未获取'};
+const stateLabels={failed:'读取失败',available:'有本期记录',stale:'来源尚未更新',missing:'没有本期记录',unchecked:'尚未获取'};
 const title=computed(()=>props.comparison.confirmed&&props.comparison.method==='user'?'已由用户确定结果':labels[props.comparison.status]);
 const time=value=>value?new Date(value).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'}):'—';
 const sourceId=d=>d.sourceId.startsWith('manual-')?d.sourceId.slice(7):d.sourceId;
@@ -27,7 +27,7 @@ const sourceId=d=>d.sourceId.startsWith('manual-')?d.sourceId.slice(7):d.sourceI
       </tr>
     </tbody></table></div>
     <p v-else class="comparison-note">还没有可比对的号码；读取失败不会被当作号码一致。</p>
-    <details v-if="comparison.sourceStates.length" class="source-progress" :open="comparison.sourceStates.some(s=>s.state==='failed')"><summary>各网站读取状态（{{comparison.sourceStates.length}}个频道，{{comparison.providers.length}}组本期数据）</summary><div v-for="s in comparison.sourceStates" :key="s.sourceId"><strong>{{s.sourceName}} · {{stateLabels[s.state]}}</strong><span>{{s.message}}{{s.state==='failed'&&s.found?'；本期仍显示上次缓存':''}}</span><small>{{s.note}}</small><small>{{s.latest?`来源最近 ${s.latest.date}／${s.latest.issue} · `:''}}查询 {{time(s.checkedAt)}}</small></div></details>
+    <details v-if="comparison.sourceStates.length" class="source-progress" :open="comparison.sourceStates.some(s=>['failed','stale'].includes(s.state))"><summary>各网站读取状态（{{comparison.sourceStates.length}}个频道，{{comparison.providers.length}}组本期数据）</summary><div v-for="s in comparison.sourceStates" :key="s.sourceId"><strong>{{s.sourceName}} · {{stateLabels[s.state]}}</strong><span>{{s.message}}{{s.state==='failed'&&s.found?'；本期仍显示上次缓存':''}}</span><small>{{s.note}}</small><small>{{s.latest?`来源最近 ${s.latest.date}／${s.latest.issue} · `:''}}查询 {{time(s.checkedAt)}}</small></div></details>
   </section>
 </template>
 

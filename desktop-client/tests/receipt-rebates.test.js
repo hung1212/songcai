@@ -6,7 +6,7 @@ import {ledgerReceipt,receiptPages,receiptSvg,receiptRebateFormula} from '../src
 const date='2026-10-05';
 function fixture(text,rebates,legacy=false){
   const document={id:'receipt-rebates',name:'小明',businessDate:date},parsed=parseDocument(text,document);
-  assert.deepEqual(parsed.issues,[]);
+  assert.deepEqual(parsed.issues.filter(i=>i.severity!=='warning'),[]);
   const draws=Object.fromEntries(['新','旧','港'].map(m=>[m,{market:m,date,issue:'2026278',numbers:[1,2,3,4,5,6,49]}]));
   const odds=Object.fromEntries(['新','旧','港'].map(m=>[m,{...defaultOdds(),confirmed:true}]));
   const inputs={kind:'current',selection:document.id,documents:[parsed],date,draws,settings:{odds,rebates},verification:Object.fromEntries(['新','旧','港'].map(m=>[m,{confirmed:true}]))};

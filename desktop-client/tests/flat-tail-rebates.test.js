@@ -7,7 +7,7 @@ import {rebateDraft,mergeRebateEdits} from '../src/core/rebate-edits.js';
 import {ledgerReceipt,receiptSvg,receiptPages} from '../src/core/ledger-receipt.js';
 const zero='flat-tail-zero',nonzero='flat-tail-nonzero',date='2026-11-21';
 function fixture(text='平特0尾1尾2尾各100',playRates={[zero]:10000,[nonzero]:20000},defaultRate=0){
- const document={id:'tail-rebate',name:'小明',businessDate:date},parsed=parseDocument(text,document);assert.deepEqual(parsed.issues,[]);
+ const document={id:'tail-rebate',name:'小明',businessDate:date},parsed=parseDocument(text,document);assert.deepEqual(parsed.issues.filter(i=>i.severity!=='warning'),[]);
  const draws=Object.fromEntries(['新','旧','港'].map(m=>[m,{market:m,date,issue:'2026325',numbers:[10,11,23,34,45,46,49]}]));
  const odds=Object.fromEntries(['新','旧','港'].map(m=>[m,defaultOdds()])),rebates={小明:{perTenThousandCents:defaultRate,playRates}};
  const result=settleDocuments([parsed],draws,odds,date,{rebates});

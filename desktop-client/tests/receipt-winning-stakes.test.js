@@ -7,7 +7,7 @@ import {ledgerReceipt,receiptFormula,receiptPages,receiptSvg,receiptWinningStake
 const date='2026-10-20';
 function fixture(text,configure=()=>{}){
   const document={id:'winning-stakes',name:'负责人',businessDate:date},parsed=parseDocument(text,document);
-  assert.deepEqual(parsed.issues,[],text);
+  assert.deepEqual(parsed.issues.filter(i=>i.severity!=='warning'),[],text);
   const draws=Object.fromEntries(['新','旧','港'].map(m=>[m,{market:m,date,issue:'2026293',numbers:[38,10,48,49,13,9,5]}]));
   const odds=Object.fromEntries(['新','旧','港'].map(m=>[m,{...defaultOdds(),confirmed:true}]));
   const inputs={kind:'current',selection:document.id,documents:[parsed],draws,settings:{odds},verification:Object.fromEntries(['新','旧','港'].map(m=>[m,{confirmed:true}]))};

@@ -51,7 +51,7 @@ test('本命年赔率与退水按农历换年切换，混合生肖和重复份�
   t.mock.method(Date,'now',()=>Date.parse('2027-02-07T12:00:00+08:00'));
   for(const [businessDate,animal,other] of [['2026-02-16','蛇','马'],['2026-02-17','马','蛇'],['2027-02-06','羊','马']]) {
     const document=doc(`小明：平特肖${animal}${animal}${other}各100`,'year',businessDate);
-    assert.deepEqual(document.issues,[]);
+    assert.deepEqual(document.issues.filter(i=>i.severity!=='warning'),[]);
     const rule=ruleForDate(businessDate),numbers=[...new Set([rule.zodiac[animal][0],rule.zodiac[other][0],1,2,3,4,5,6,7,8])].slice(0,7);
     const draw={...draws.新,date:businessDate,issue:businessDate.slice(0,4)+'047',numbers},odds=defaults();
     const special={小明:override({'flat-zodiac':{specialRate:'1.5',rate:'2.2'}})},rebates={小明:{perTenThousandCents:10000,playRates:{'flat-zodiac':20000,'flat-zodiac-year':5000}}};

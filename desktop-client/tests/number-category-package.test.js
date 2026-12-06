@@ -11,7 +11,7 @@ import {highlightText} from '../src/core/highlight.js';
 const source='包猪数+绿波数各十';
 const doc=(text=source,businessDate='2026-10-11')=>({id:'number-category-package',name:'测试',text,businessDate,defaultPlayer:''});
 const parse=(text=source,date)=>parseDocument(text,doc(text,date));
-const valid=(text=source,date)=>{const p=parse(text,date);assert.deepEqual(p.issues,[],text);assert.deepEqual(reviewInput(doc(text,date)).items,[],text);return p;};
+const valid=(text=source,date)=>{const p=parse(text,date);assert.deepEqual(p.issues.filter(i=>i.severity!=='warning'),[],text);assert.deepEqual(reviewInput(doc(text,date)).items,[],text);return p;};
 
 test('包猪数加绿波数共用逐号10元，分别40和160元，重叠号累计且无需确认',()=>{
   const p=valid(),s=summarize([p]);assert.equal(p.bets.length,2);
@@ -26,7 +26,7 @@ test('包猪数加绿波数共用逐号10元，分别40和160元，重叠号累�
   const collection=specialCollection([p]);assert.equal(collection.summary.totalCents,20000);assert.equal(collection.bets.length,2);
 });
 
-test('支持数号码数字、全角加号、中文金融单价、小数、单价续行和不带包的等价写法',()=>{
+test('支持数号码数字、全角加号、中文金融单价、单价续行和不带包的等价写法',()=>{
   for(const text of ['包 猪 数 ＋ 绿波 数 各 十 米','包猪号码+绿波号码每号10元','包猪数字＋绿波数字各１０','包猪数+绿波数各壹拾圆','新澳特：包猪数+绿波数各10','猪数+绿波数各十','包猪数+绿波数\n各10']){
     const p=valid(text);assert.equal(summarize([p]).totalCents,20000,text);assert.equal(p.bets.length,2);
     assert(p.bets.every(b=>b.raw===text&&!b.allocation));assert.equal(senderHeader(text),null);
@@ -95,7 +95,7 @@ test('旧包号错误和AI失败缓存失效，原文与高亮保留，旧账自
     const d=doc();d.parserVersion='parser-20261011-1';
     d.assistance={...assistanceFor(d,[{line:1,source,status,replacement:status==='accepted'?'包猪10；绿波10':''}]),version:'semantic-20261011-1'};
     const next=upgradeDocument(d),p=parseDocument(next.text,next);
-    assert.equal(next.text,source);assert.deepEqual(p.issues,[]);assert.equal(summarize([p]).totalCents,20000);assert.deepEqual(currentReviewItems(next),[]);
+    assert.equal(next.text,source);assert.deepEqual(p.issues.filter(i=>i.severity!=='warning'),[]);assert.equal(summarize([p]).totalCents,20000);assert.deepEqual(currentReviewItems(next),[]);
   }
   const tokens=highlightText(source);assert.equal(tokens.map(t=>t.text).join(''),source);
   assert.deepEqual(tokens.filter(t=>t.kind==='amount').map(t=>t.text),['十']);

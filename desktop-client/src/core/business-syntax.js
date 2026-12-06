@@ -2,7 +2,7 @@ import { ANIMALS, CN, MARKETS } from './rules.js';
 import {dottedAmounts,zodiacNumberAmounts,packageAmounts,perZodiacPackages} from './text-format.js';
 import { CATEGORY_ALIASES } from './classifications.js';
 
-export const PARSER_VERSION = 'parser-20261123-1';
+export const PARSER_VERSION = 'parser-20261204-2';
 export const COUNT_PATTERN = '(?:十[一二]?|[一二三四五六七八九两俩]|1[0-2]|[1-9])';
 const aliases = [];
 const add = (phrase, types, size, basis, canonical) => aliases.push({ phrase, types, size, basis, ...(canonical ? {canonical} : {}) });
@@ -161,7 +161,7 @@ const selectionPrefix=new RegExp(`^(?:${selectionWords}|[红蓝绿](?:波)?[单�
 const separators=/^[\s:：,，、。;；.()（）\[\]【】/+\-=]+/;
 function businessPrefix(name) {
   let rest=canonicalPlayText(name.normalize('NFKC')).replace(/\\/g, '/'), meaningful=false;
-  if(/^[Tt]$/.test(rest))return true;
+  if(/^(?:[Tt]|平)$/.test(rest))return true;
   while(rest) {
     const sep=rest.match(separators);if(sep){rest=rest.slice(sep[0].length);continue;}
     const p=playTokens(rest).find(t=>t.start===0);

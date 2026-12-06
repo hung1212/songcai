@@ -13,10 +13,16 @@ function fixture(text,configure=()=>{}){
   const result=settleDocuments([parsed],inputs.draws,inputs.settings.odds,date,{rebates:inputs.settings.rebates,playerOdds:inputs.settings.playerOdds,drawDates:inputs.drawDates});
   return {document,result,inputs};
 }
+test('复制文字使用简洁四行格式',()=>{
+  const d=fixture('45各30\n01各530',i=>{i.draws.新.numbers=[9,16,22,36,5,47,45];});
+  assert.equal(receiptText(d),'总投注：560元\n特码45：30 × 47 = 1410元\n中奖合计：1410元\n本单应付：850元');
+});
+
 test('截图同额例：列出具体中奖生肖及组合，退水保留分，应收方向正确',()=>{
   const d=fixture('新23各163\n2连肖羊鸡、鸡虎各30\n3连肖羊鸡狗、虎狗猴各20\n平特兔150\n平特鸡300\n平特猴200\n01各31733',i=>{i.settings.odds.新.rates['flat-zodiac'].rate='2';i.settings.rebates.负责人={perTenThousandCents:30000,playRates:{}};});
   const before=JSON.stringify(d),text=receiptText(d);
-  for(const line of ['新澳 · 2026-11-22 · 2026326期','总投注：32646元','特码23：163 × 47 = 7661元','2连肖羊鸡：30 × 4 = 120元','2连肖鸡虎：30 × 4 = 120元','3连肖羊鸡狗：20 × 10.5 = 210元','3连肖虎狗猴：20 × 10.5 = 210元','平特肖兔：150 × 2 = 300元','平特肖鸡：300 × 2 = 600元','平特肖猴：200 × 2 = 400元','中奖合计：9621元','退水：979.38元','合计返还：10600.38元','本单应收：22045.62元'])assert(text.includes(line),line+'\n'+text);
+  for(const line of ['总投注：32646元','特码23：163 × 47 = 7661元','2连肖羊鸡：30 × 4 = 120元','2连肖鸡虎：30 × 4 = 120元','3连肖羊鸡狗：20 × 10.5 = 210元','3连肖虎狗猴：20 × 10.5 = 210元','平特肖兔：150 × 2 = 300元','平特肖鸡：300 × 2 = 600元','平特肖猴：200 × 2 = 400元','中奖合计：9621元','退水：979.38元','本单应收：22045.62元'])assert(text.includes(line),line+'\n'+text);
+  assert(!text.includes('2026326'));assert(!text.includes('中奖明细（'));assert(!text.includes('合计返还'));assert(!text.includes('\n\n'));
   assert(!text.includes('负责人'));assert(!text.includes('32646.00'));assert.equal(JSON.stringify(d),before);
 });
 test('重复投注及组选只列实际中奖组合，按完整结算合并，不因顺序重复展示',()=>{
@@ -44,8 +50,8 @@ test('净赔率、逐注舍入和退回本金保持结算快照金额',()=>{
   assert(receiptText(refund).includes('和局退回本金：100元'));assert(receiptText(refund).includes('本单持平：0元'));
 });
 test('未中奖、未完成、缺历史数据不得生成虚假确定明细或应收',()=>{
-  assert(receiptText(fixture('01各10')).includes('无中奖\n\n中奖合计：0元'));
-  const pending=receiptText(fixture('01各10\n包猪各十米'));assert(pending.includes('本单待结算'));assert(!pending.includes('本单应收：'));assert(pending.includes('已算退水'));
+  assert.equal(receiptText(fixture('01各10')),'总投注：10元\n无中奖\n中奖合计：0元\n本单应收：10元');
+  const pending=receiptText(fixture('01各10\n包猪各十米'));assert(pending.includes('本单待结算'));assert(!pending.includes('本单应收：'));assert(pending.includes('已算中奖合计'));assert(!pending.includes('退水：0'));
   const old=fixture('23各10');delete old.result.entries[0].tiers;const text=receiptText({...old,history:true});assert(text.includes('赔率未留存'));assert(text.includes('中奖合计：470元'));assert(text.includes('明细未展开'));
   const changed=fixture('23各10');changed.document.text='01各999';assert(receiptText(changed).includes('特码23：10 × 47 = 470元'));
 });

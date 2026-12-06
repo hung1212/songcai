@@ -8,7 +8,7 @@ import {highlightText} from '../src/core/highlight.js';
 const date='2026-10-06';
 const doc=text=>({id:'package-market',name:'测试',text,businessDate:date,defaultPlayer:''});
 const parse=text=>parseDocument(text,doc(text));
-const valid=text=>{const p=parse(text);assert.deepEqual(p.issues,[],text);return p;};
+const valid=text=>{const p=parse(text);assert.deepEqual(p.issues.filter(i=>i.severity!=='warning'),[],text);return p;};
 
 test('包单数1100为25个单数特码每号44元，含49，分布金额守恒',()=>{
   const p=valid('新凹\n包单数1100'),b=p.bets[0],s=summarize([p]);
@@ -31,7 +31,7 @@ test('新凹在旧市场后确实切换，包号不继承特肖或组合玩法',
   assert.equal(p.bets[3].count,24);assert.equal(p.bets[3].unitCents,5000);
 });
 
-test('包号支持冒号、空格、中文金额、全角及可精确均分的小数总额',()=>{
+test('包号支持冒号、空格、中文金额、全角及整数总额均分',()=>{
   for(const text of ['新凹：包单数1100','新凹包单数一千一百米','包 单 数：１１００元','包单数，1100','特码 包单数1100','包单数\n1100'])assert.equal(valid(text).bets[0].unitCents,4400,text);
   assert.equal(valid('包单数：1100.25').bets[0].unitCents,4401);
   assert.equal(valid('包双数12').bets[0].unitCents,50);

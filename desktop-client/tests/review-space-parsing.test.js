@@ -33,7 +33,7 @@ test('金额后的空白分隔另一笔，不能把30当号码也不能吞掉第
     assert.deepEqual(p.bets.map(b=>[b.values,b.unitCents]),[[[35,38,39],3000],[[26,36,42,48],1500]]);
   }
   for(const last of ['港35 38 39各30','特肖兔各30','乙：35 38 39各30']){
-    const p=parse('11 12 24 32 34\n'+last);assert.equal(p.bets[0].endLine,1,last);
+    const p=parse('11 12 24 32 34\n'+last);assert(p.issues.some(i=>i.code==='MISSING_AMOUNT'&&i.line===1&&i.endLine===1),last);assert(p.bets.every(b=>b.line===2),last);
   }
   const p=valid('11 12 24 32 34\n35 38 39各30 香港26各15');
   assert.deepEqual(p.bets.map(b=>[b.markets,b.totalCents]),[[['新'],24000],[['港'],1500]]);
@@ -56,7 +56,7 @@ test('多个串拖操作后独立顿号连接共享金额，每个操作保持�
 });
 
 test('数字混合中文计量金额1百保留完整单价及高亮证据，不只读作1元',()=>{
-  for(const [amount,cents] of [['1百',10000],['2千',200000],['1.5百',15000]]){
+  for(const [amount,cents] of [['1百',10000],['2千',200000],['150',15000]]){
     assert.equal(toCents(amount),cents);
     const text=`3.27.串7.31二连一组${amount}`,b=valid(text).bets[0];assert.equal(b.unitCents,cents);assert.equal(b.totalCents,4*cents);
     assert.deepEqual(b.groups,cross([3,27],[7,31]));

@@ -45,7 +45,7 @@ export function reviewInput(doc,mode='doubt') {
     if(metadata.some(m=>m.kind==='金额声明')&&resolvedTotalDeclaration(parsed,line))continue;
     const ignored=metadata.filter(m=>m.kind==='无关文字').map(m=>m.text);
     const meaningful=/[0-9零〇一二三四五六七八九十百千万壹贰貳叁參肆伍陆陸柒捌玖拾佰仟廿卅]/.test(body);
-    const structural=structuralConflicts(body,bets);
+    const structural=structuralConflicts(body,spanBets);
     const reviewReasons=semanticReviewReasons({issues,structural,bets}),doubtful=reviewReasons.length>0;
     if(!meaningful&&!issues.length)continue;
     if(mode!=='all'&&!doubtful)continue;
@@ -58,7 +58,7 @@ export function reviewInput(doc,mode='doubt') {
     const spans=[...spanBets,...issues];
     const from=Math.min(line,...spans.map(s=>s.line)),to=Math.max(line,...spans.map(s=>s.endLine));
     const dependencies=lines.slice(from-1,to).map(raw=>senderHeader(raw,doc.defaultPlayer)?.body??raw).join('\n');
-    const item={line,source,body,context:{markets:explicitMarkets.length?explicitMarkets:context.markets,play:inheritsPlay?context.play:''},playerId:context.playerId,localBets:bets,preceding,evidence:statementEvidence(body),issues:[...issues.map(i=>i.message),...structural.map(i=>i.message)],issueCodes:issues.map(i=>i.code),ignored,spansLines,dependencies,required:!!doubtful,reviewReasons};
+    const item={line,source,body,context:{markets:explicitMarkets.length?explicitMarkets:context.markets,play:inheritsPlay?context.play:''},playerId:context.playerId,localBets:bets,preceding,evidence:statementEvidence(body),issues:[...issues.filter(i=>i.severity!=='warning').map(i=>i.message),...structural.map(i=>i.message)],issueCodes:issues.filter(i=>i.severity!=='warning').map(i=>i.code),ignored,spansLines,dependencies,required:!!doubtful,reviewReasons};
     item.fragmentKey=reviewItemKey(doc,item);items.push(item);
   }
   return {parsed,items};
@@ -85,6 +85,7 @@ function quoted(body,value,field,optional=false) {
   return {quote:value,start:value?body.indexOf(value):-1,end:value?body.indexOf(value)+value.length:-1};
 }
 export function validateCandidate(candidate,item,doc) {
+  if(item.issueCodes?.includes('DECIMAL_AMBIGUOUS'))throw new Error('金额含义不明确，请先写明“各5”或“各0.5”');
   const perZodiac=perZodiacPackages(normalize(item.body)).at(0);
   if(item.issueCodes?.includes('TRAILING_MARKET'))throw new Error('投注后的市场与继承市场有争议，请把确定的市场写在对应投注前，AI不能代选市场');
   if(item.issueCodes?.includes('DAN_TUO'))throw new Error('拖号分组未明确，请按组列出号码，AI不能将其改为普通复式');
@@ -98,9 +99,11 @@ export function validateCandidate(candidate,item,doc) {
     const zodiacColon=b.play.endsWith('连肖')&&/^[鼠牛虎兔龙蛇马羊猴鸡狗猪\s:：、,，/()（）]+$/.test(b.selection);
     if(typeof b.selection!=='string'||!b.selection||b.selection.length>2000||/[\r\n]/.test(b.selection)||/[:：]/.test(b.selection)&&!zodiacColon||typeof b.amount!=='string'||!/^\d+(?:\.\d{1,2})?$/.test(b.amount))throw new Error('候选选号或金额格式无效');
     const proof=Object.fromEntries(['market','play','selection','amount'].map(f=>[f,quoted(item.body,b.evidence?.[f],f,['market','play'].includes(f))]));
+    if(statementEvidence(item.body).some(t=>t.field==='selection'&&t.start<proof.amount.end&&proof.amount.start<t.end))throw new Error('金额依据与原文选号重叠，不能把选号当作单价');
+    if(statementEvidence(item.body).some(t=>t.field==='amount'&&t.start<proof.amount.end&&proof.amount.start<t.end&&(proof.amount.start>t.start||proof.amount.end<t.end)))throw new Error('金额依据不完整，不能截取原文金额的一部分');
     if(!proof.market.quote&&markets.join()!==item.context.markets.join())throw new Error('候选擅自改变继承市场');
     if(!new RegExp(`[0-9${CN}壹贰貳叁參肆伍陆陸柒捌玖拾佰仟廿卅]`).test(proof.amount.quote))throw new Error('原文缺少金额依据，不能补造数字');
-    const amountText=normalizeFinancial(proof.amount.quote).normalize('NFKC').trim().replace(/^(?:各|每)(?:个?号(?:码)?|数|肖|组|注|尾)?\s*/, '').replace(/\s*(?:元|米|块|斤|钱)$/, '');
+    const amountText=normalizeFinancial(proof.amount.quote).normalize('NFKC').trim().replace(/^(?:各|每)(?:个?(?:号码?|数字|数)|肖|组|注|尾)?\s*/, '').replace(/\s*(?:元|米|块|斤|钱)$/, '');
     let knownAmount;try{knownAmount=toCents(amountText);}catch{throw new Error('金额依据无法确定数值，请在原文中明确金额后重试');}
     if(knownAmount!==toCents(b.amount))throw new Error('候选金额与原文明确金额不符');
     if(proof.selection.start<proof.amount.end&&proof.amount.start<proof.selection.end)throw new Error('选号和金额依据重叠，不能把选号补成金额');
@@ -112,9 +115,9 @@ export function validateCandidate(candidate,item,doc) {
     const standalone=['红波','蓝波','绿波','红单','红双','红大','红小','蓝单','蓝双','蓝大','蓝小','绿单','绿双','绿大','绿小','大','小','单','双','合单','合双'].includes(b.play);
     const text=`${markets.join(' ')} ${b.play} ${standalone||packaged?'':b.selection} ${unit}${b.amount}元`;
     const check=parseDocument(text,{id:'candidate',businessDate:doc.businessDate,defaultPlayer:'候选'});
-    if(check.issues.length||check.bets.length!==1||check.bets[0].basis!==b.basis||(packaged?check.bets[0].allocation?.totalCents:check.bets[0].unitCents)!==toCents(b.amount)||check.bets[0].markets.join()!==markets.join())throw new Error('候选未通过本地玩法、单位和金额校验');
+    if(check.issues.some(i=>i.severity!=='warning')||check.bets.length!==1||check.bets[0].basis!==b.basis||(packaged?check.bets[0].allocation?.totalCents:check.bets[0].unitCents)!==toCents(b.amount)||check.bets[0].markets.join()!==markets.join())throw new Error('候选未通过本地玩法、单位和金额校验');
     const literal=parseDocument(`${markets.join(' ')} ${b.play} ${standalone||packaged?'':proof.selection.quote} ${unit}${b.amount}元`,{id:'evidence',businessDate:doc.businessDate,defaultPlayer:'候选'});
-    if(!standalone&&!literal.issues.length&&literal.bets.length===1&&!literal.metadata.some(m=>m.kind==='无关文字')){
+    if(!standalone&&!literal.issues.some(i=>i.severity!=='warning')&&literal.bets.length===1&&!literal.metadata.some(m=>m.kind==='无关文字')){
       const values=bet=>JSON.stringify([...bet.values].sort());
       if(values(literal.bets[0])!==values(check.bets[0]))throw new Error('候选选号与原文明确信息不符，不能补造或替换选号');
       if(literal.bets[0].groups&&JSON.stringify(literal.bets[0].groups)!==JSON.stringify(check.bets[0].groups))throw new Error('候选改变了原文的明确分组，不能改为普通复式');

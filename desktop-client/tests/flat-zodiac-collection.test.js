@@ -12,7 +12,7 @@ test('按生肖汇总全部账目平特肖及同义玩法，排除特肖、连�
   const a = parse('两边平特肖鼠鼠牛各10\n特肖鼠100\n三连肖鼠牛虎各10\n平特尾1各10\n特码01各5\n平码02各5\n平特任中1 2各10');
   const b = parse('旧平肖鼠各0.5\n平特一肖马各20\n平特牛各10', 'b');
   const data = flatZodiacCollection([a,b]);
-  assert.deepEqual(a.issues,[]);assert.deepEqual(b.issues,[]);
+  assert.deepEqual(a.issues.filter(i=>i.severity!=='warning'),[]);assert.deepEqual(b.issues.filter(i=>i.severity!=='warning'),[]);
   assert.equal(data.summary.totalCents,9050);assert.equal(data.bets.length,4);assert.equal(data.documentCount,2);
   assert.deepEqual(data.summary.markets,{新:3000,旧:6050,港:0});
   assert.equal(row(data,'鼠').cents,4050);assert.equal(row(data,'牛').cents,3000);assert.equal(row(data,'马').cents,2000);

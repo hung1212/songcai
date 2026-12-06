@@ -15,7 +15,7 @@ test('用户五个括号各500明确计为五组四连尾2500元，保留组界�
   const b=p.bets[0];assert.equal(b.playType,'linked-tail');assert.equal(b.size,4);assert.equal(b.basis,'每组');assert.equal(b.mode,'groups');assert.equal(b.count,5);assert.equal(b.unitCents,50000);assert.equal(b.raw,source);assert.equal(b.semantic.ruleId,'R20');assert.deepEqual(b.warnings,[]);assert.deepEqual(b.groups,groups);assert.equal(summarize([p]).totalCents,250000);
 });
 test('两到四连尾括号紧写支持0尾、全角、中文单价、单组与原空格组混写',()=>{
-  for(const [text,count,total] of [['二连尾（01）（29）各五',2,1000],['平特三连尾（０１２）（６７９）各10',2,2000],['4连尾（1269）各500',1,50000],['平特 四 连 尾：（1269）（2 6 7 9）各组500',2,100000],['四连尾【1269】/【2679】每组0.5元',2,100]]){
+  for(const [text,count,total] of [['二连尾（01）（29）各五',2,1000],['平特三连尾（０１２）（６７９）各10',2,2000],['4连尾（1269）各500',1,50000],['平特 四 连 尾：（1269）（2 6 7 9）各组500',2,100000],['四连尾【1269】/【2679】每组5元',2,1000]]){
     const p=parse(text);assert.equal(p.issues.length,0,text);assert.equal(p.bets[0].count,count,text);assert.equal(summarize([p]).totalCents,total,text);
   }
 });

@@ -53,6 +53,13 @@ test('读取失败与缺期状态明确保留，不冒充没有冲突即核对�
   assert.equal(c.status,'single');assert.equal(c.sourceStates[0].state,'failed');assert.equal(c.sourceStates[0].found,true);
   assert.equal(c.sourceStates[1].state,'missing');assert.equal(c.sourceStates[2].state,'unchecked');
 });
+
+test('来源停在旧日期时明确显示尚未更新，缓存本期存在时仍显示可用',()=>{
+ const reports=[{market:'旧',sourceId:'pengsai-old',ok:true,latest:{date:'2026-10-01',issue:'2026274'},message:'读取成功'}];
+ const c=compareDraws([record('a')],{...options,reports});
+ assert.equal(c.sourceStates[1].state,'stale');assert.match(c.sourceStates[1].message,/尚未更新.*2026-10-04.*2026-10-01/);assert.equal(c.status,'single');
+ assert.equal(compareDraws([record('a'),record('b','pengsai-old')],{...options,reports}).sourceStates[1].state,'available');
+});
 test('错误旧频道保留查看但不能采用，也不混入正确旧频道冲突',()=>{
   const data=[record('a'),record('b','pengsai-old'),record('wrong','macaujc-normal',{numbers:[45,1,4,34,13,11,36]})];
   assert.equal(compareDraws(data,options).status,'consistent');

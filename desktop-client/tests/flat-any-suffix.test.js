@@ -103,7 +103,7 @@ test('新澳香港独立中奖汇总，升级自动采用新解析而保留原�
   assert.deepEqual(r.entries.map(e=>[e.market,e.winningStakeCents,e.payoutCents]),[['新',7500,48750],['港',7500,48750]]);
   const upgraded=upgradeDocument({...doc(source),parserVersion:'parser-20261013-1'});
   assert.equal(upgraded.text,source);assert.equal(upgraded.name,'任中账目');assert.equal(upgraded.parserReview,undefined);
-  const old=valid('新44/75\n新32/75');old.originalText=source;old.parserVersion='parser-20261013-1';
+  const old=valid('新44各75\n新32各75');old.originalText=source;old.parserVersion='parser-20261013-1';
   const snapshot={inputs:{documents:[old],date,draws,settings:{odds:settings}},result:settleDocuments([old],draws,settings,date)};
   const before=JSON.stringify(snapshot),review=reviewSettlement(snapshot);
   assert(review.required);assert.equal(review.beforePayoutCents,0);assert.equal(review.afterPayoutCents,97500);assert.equal(JSON.stringify(snapshot),before);

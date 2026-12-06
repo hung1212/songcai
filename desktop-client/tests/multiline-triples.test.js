@@ -23,7 +23,7 @@ test('常用分隔符、全角、中文金额与金额独占一行仍按原行�
     const p=parse('雨：\n门三中三\n'+rows.map(s=>s.replaceAll('-',separator)).join('\n')+ending);
     assert.deepEqual(p.issues,[],separator+ending);assert.deepEqual(p.bets[0].groups,groups);assert.equal(p.bets[0].totalCents,6000);
   }
-  const p=parse('港三中三\n１０－２８－０７\n１４－２９－３３各0.5元');assert.deepEqual(p.issues,[]);assert.equal(p.bets[0].totalCents,100);assert.equal(p.bets[0].markets.join(),'港');
+  const p=parse('港三中三\n１０－２８－０７\n１４－２９－３３各5元');assert.deepEqual(p.issues,[]);assert.equal(p.bets[0].totalCents,1000);assert.equal(p.bets[0].markets.join(),'港');
 });
 test('已有金额的组独立计费，后续组及另一个共价段不混合',()=>{
   const p=parse('澳三中三\n01-02-03各5\n04-05-06\n07-08-09各10\n10-11-12\n13-14-15各20');

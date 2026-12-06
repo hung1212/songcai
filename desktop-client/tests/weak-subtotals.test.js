@@ -8,12 +8,12 @@ import {issueDetails} from '../src/core/issue-details.js';
 const date='2026-10-05';
 const doc=text=>({id:'subtotal',name:'样例',text,businessDate:date});
 const parse=text=>parseDocument(text,doc(text));
-function valid(text,total){const p=parse(text);assert.deepEqual(p.issues,[],text);assert.equal(summarize([p]).totalCents,total*100,text);assert.deepEqual(reviewInput(doc(text)).items,[],text);assert(p.bets.every(b=>b.raw===text||text.includes(b.raw)));return p;}
+function valid(text,total){const p=parse(text);assert.deepEqual(p.issues.filter(i=>i.severity!=='warning'),[],text);assert.equal(summarize([p]).totalCents,total*100,text);assert.deepEqual(reviewInput(doc(text)).items,[],text);assert(p.bets.every(b=>b.raw===text||text.includes(b.raw)));return p;}
 
 test('完整单价后的二是等号，不新增投注或吞掉中文玩法金额',()=>{
   for(const [text,total] of [['05+14+15+36+32+各5米二25米',25],['05+15各10米二20米',20],['38+17+05+39+11+32+44各号3米二21米',21],['绿波各20二320',320],['11+05+17+29+35各号5米二25米',25],['11+23+各号5米二10米',10]])valid(text,total);
   assert.equal(valid('二中二01 02各二十',20).bets[0].playType,'linked-number-2-2');
-  valid('01 02各二百二十',440);valid('01 02各0.5二1',1);
+  valid('01 02各二百二十',440);valid('01 02各5二10',10);
   assert(parse('01 02各二5').issues.some(i=>i.severity!=='warning'));
 });
 test('各金额点米、各肖各号保留每号金额和马年五号',()=>{

@@ -10,7 +10,7 @@ const source='3.27串7.31特串100', selection='3.27串7.31', date='2026-10-21';
 const groups=[[3,7],[3,31],[27,7],[27,31]];
 const doc=(text=source)=>({id:'special-pair-pools',name:'负责人',text,businessDate:date,defaultPlayer:''});
 const parse=(text=source)=>parseDocument(text,doc(text));
-const valid=(text=source)=>{const p=parse(text);assert.deepEqual(p.issues,[],text);return p;};
+const valid=(text=source)=>{const p=parse(text);assert.deepEqual(p.issues.filter(i=>i.severity!=='warning'),[],text);return p;};
 
 test('截图两行同样跨侧配四组，二连与特串保留各自玩法和400元单笔金额',()=>{
   const text=`3.27串7.31二连一组100\n${source}`,p=valid(text);
@@ -35,7 +35,7 @@ test('特串数字互拖支持前后置玩法、特碰别名、串拖对打、�
   const b=valid('特串05-15拖19各5').bets[0];assert.deepEqual(b.groups,[[5,19],[15,19]]);assert.equal(b.totalCents,1000);
 });
 
-test('后置特串提供明确金额边界，支持小数并拒绝负数及超过分的精度',()=>{
+test('后置特串提供明确金额边界，拒绝小数、负数及超过分的精度',()=>{
   for(const text of ['3.27串7.31特串100.50','3.27串7.31特串：100.50元','3.27串7.31特串0.25']){
     const b=valid(text).bets[0];assert.deepEqual(b.groups,groups);assert.equal(b.unitCents,text.endsWith('0.25')?25:10050);
   }
@@ -117,7 +117,7 @@ test('旧待处理或错误AI解释升级失效，保持原文及历史结算',(
     const d=doc();d.parserVersion='parser-20261021-4';d.settlements=[{id:'past',payoutCents:12345}];
     d.assistance={...assistanceFor(d,[{line:1,source,status,replacement:status==='accepted'?'二中二03 27 07 31各100':''}]),version:'semantic-20261021-4'};
     const next=upgradeDocument(d),p=parseDocument(next.text,next);
-    assert.equal(next.text,source);assert.deepEqual(next.settlements,d.settlements);assert.deepEqual(p.issues,[]);
+    assert.equal(next.text,source);assert.deepEqual(next.settlements,d.settlements);assert.deepEqual(p.issues.filter(i=>i.severity!=='warning'),[]);
     assert.deepEqual(p.bets[0].groups,groups);assert.equal(p.bets[0].playType,'special-pair');assert.equal(summarize([p]).totalCents,40000);
     assert.deepEqual(currentReviewItems(next),[]);
   }

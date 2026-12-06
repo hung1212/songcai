@@ -44,9 +44,10 @@ export function compareDraws(allRecords, { market, date, selectedId = '', source
     const source = DRAW_SOURCES.find(s => s.id === sourceId);
     const report = reports.find(r => r.market === market && r.sourceId === sourceId);
     const found = comparable.some(d => d.sourceId === sourceId && d.sameDate);
+    const stale = report?.ok && !found && report.latest?.date < date;
     return { sourceId, sourceName: source.name, note: source.note, found, checkedAt: report?.checkedAt || '',
-      state: report?.ok === false ? 'failed' : found ? 'available' : report?.ok ? 'missing' : 'unchecked',
-      message: report?.message || '尚未获取', latest: report?.latest || null };
+      state: report?.ok === false ? 'failed' : found ? 'available' : stale ? 'stale' : report?.ok ? 'missing' : 'unchecked',
+      message: stale ? `来源尚未更新到所选日期 ${date}，最近为 ${report.latest.date}／${report.latest.issue}` : report?.message || '尚未获取', latest: report?.latest || null };
   });
   // New conflicting evidence, a changed chosen result, or a changed source set
   // invalidates the user's decision. Merely fetching identical data does not.

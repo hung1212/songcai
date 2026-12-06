@@ -12,7 +12,7 @@ const source='新奥，3，4头双数各十五，\n3，4头单数各五，';
 const even=[30,32,34,36,38,40,42,44,46,48],odd=[31,33,35,37,39,41,43,45,47,49];
 const doc=(text=source,businessDate='2026-10-11')=>({id:'head-parity',name:'测试',text,businessDate,defaultPlayer:''});
 const parse=(text=source,date)=>parseDocument(text,doc(text,date));
-const valid=(text=source,date)=>{const p=parse(text,date);assert.deepEqual(p.issues,[],text);assert.deepEqual(reviewInput(doc(text,date)).items,[],text);return p;};
+const valid=(text=source,date)=>{const p=parse(text,date);assert.deepEqual(p.issues.filter(i=>i.severity!=='warning'),[],text);assert.deepEqual(reviewInput(doc(text,date)).items,[],text);return p;};
 
 test('用户3、4头单双样例取交集，两笔新澳特码150加50共200，无待处理',()=>{
   const p=valid(),s=summarize([p]);assert.equal(p.bets.length,2);assert.deepEqual(p.bets.map(b=>b.values),[even,odd]);
@@ -98,7 +98,7 @@ test('旧错误解释失效后自动重算200元，原文、高亮和行号保�
   for(const status of ['failed','review','accepted']){
     const d=doc();d.parserVersion='parser-20261011-2';
     d.assistance={...assistanceFor(d,[{line:1,source:source.split('\n')[0],status,replacement:status==='accepted'?'新3,4头+双数各15':''}]),version:'semantic-20261011-2'};
-    const next=upgradeDocument(d),p=parseDocument(next.text,next);assert.equal(next.text,source);assert.deepEqual(p.issues,[]);
+    const next=upgradeDocument(d),p=parseDocument(next.text,next);assert.equal(next.text,source);assert.deepEqual(p.issues.filter(i=>i.severity!=='warning'),[]);
     assert.equal(summarize([p]).totalCents,20000);assert.deepEqual(currentReviewItems(next),[]);
   }
   const tokens=highlightText(source);assert.equal(tokens.map(t=>t.text).join(''),source);

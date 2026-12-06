@@ -13,6 +13,9 @@ const words = [
 const word = new RegExp(`^(?:${[...new Set(words)].join('|')})`);
 const recoverStart = /^(?:新|旧|老|港|香|澳|三边|两边|二边|特|平|独肖|复式|复试|复实|[一二三四五六七八九十两]+(?:中|连|肖|尾|粒)|各|每|买|下|落|加|合计|总|共|红波|蓝波|绿波)/;
 const sensitive = /特|肖|码|连|中|平|复|包|拖|串|对打|头|尾|取消|作废|撤回|撤单|改成|改为|不要|不买|不算|减|翻倍|加倍|一半|半价|倍|赔率|分别|或者|还是/;
+// Unknown suffixes must never erase a written price and expose a selection
+// number to the fallback amount parser. Preserve the complete run for review.
+const priceSensitive = new RegExp(`(?:(?:各|每)(?:个?(?:号码?|数字|数)|肖|尾|组|注|连|个)?|买|下|落|加|组)[${CN}壹贰貳叁參肆伍陆陸柒捌玖拾佰仟萬]|[${CN}壹贰貳叁參肆伍陆陸柒捌玖拾佰仟萬][元米块斤钱塊錢銭圆圓]`);
 const courtesy = COURTESY_PATTERN;
 function known(text) {
   let rest=text;
@@ -31,6 +34,7 @@ export function cleanBetText(input) {
     if (/^[至到]$/.test(run)&&/拖/.test(whole)&&/\d\s*$/.test(whole.slice(0,offset))&&/^\s*\d/.test(whole.slice(offset+run.length))) return run;
     if(/^[Tt]$/.test(run)&&/^\s*[:：]/.test(whole.slice(offset+run.length)))return run;
     if(known(run)||/^[Oo]+$/.test(run))return run;
+    if(priceSensitive.test(run))return run;
     for(let i=1;i<run.length;i++) {
       const suffix=run.slice(i),prefix=run.slice(0,i);
       if(recoverStart.test(suffix)&&known(suffix)&&!sensitive.test(prefix))return drop(prefix)+suffix;
