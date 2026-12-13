@@ -32,7 +32,10 @@ function requestResolved(url,options,addresses){
   });
 }
 function recoverable(error){
-  return /ERR_CERT_|ERR_NAME_NOT_RESOLVED|ERR_CONNECTION_(?:RESET|TIMED_OUT)|ENOTFOUND|EAI_AGAIN|ECONNRESET|ETIMEDOUT|SELF_SIGNED_CERT|UNABLE_TO_VERIFY_LEAF_SIGNATURE|CERT_HAS_EXPIRED|ERR_TLS_CERT_ALTNAME_INVALID/.test([error?.message,error?.code,error?.cause?.code].join(' '));
+  return [error,error?.cause].some(e=>e && (
+    e.code==='ENOENT' && e.syscall==='getaddrinfo' ||
+    /ERR_ADDRESS_INVALID|ERR_CERT_|ERR_NAME_NOT_RESOLVED|ERR_CONNECTION_(?:RESET|TIMED_OUT)|ENOTFOUND|EAI_AGAIN|ECONNRESET|ETIMEDOUT|SELF_SIGNED_CERT|UNABLE_TO_VERIFY_LEAF_SIGNATURE|CERT_HAS_EXPIRED|ERR_TLS_CERT_ALTNAME_INVALID/.test([e.message,e.code].join(' '))
+  ));
 }
 function createDrawFetcher(primary,{request=requestResolved,now=Date.now}={}){
   let cached=null;

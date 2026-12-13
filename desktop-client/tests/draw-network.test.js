@@ -38,6 +38,21 @@ test('DNS记录校验匹配域名、别名链及公网地址',()=>{
  for(const payload of [dns({Status:2}),dns({Question:[{name:'other.test',type:1}]}),dns({Answer:[{name:'other.test',type:1,data:ip}]}),...['127.0.0.1','10.0.0.1','192.168.1.1','169.254.1.1','100.64.1.1','203.0.113.1','198.51.100.1','224.0.0.1','::1'].map(data=>dns({Answer:[{name:host,type:1,data}]}))])assert.throws(()=>dnsAddresses(payload,host));
 });
 
+test('地址无效时跳过返回 0.0.0.0 的解析站，用下一站的公网记录连接原站',async()=>{
+ for(const error of [new Error('net::ERR_ADDRESS_INVALID'),new TypeError('fetch failed',{cause:{code:'ENOENT',syscall:'getaddrinfo'}})]){
+  const calls=[];
+  const fetch=createDrawFetcher(async target=>{
+   calls.push(target);
+   if(target===url)throw error;
+   return response(dns({Answer:[{name:host,type:1,data:target.includes('alidns')?'0.0.0.0':ip}]}));
+  },{request:async(target,settings,addresses)=>{
+   assert.equal(target,url);assert.deepEqual(addresses,[ip]);return new Response('ok');
+  }});
+  assert.equal(await (await fetch(url)).text(),'ok');
+  assert.deepEqual(calls,[url,'https://dns.alidns.com/resolve?name='+host+'&type=A','https://doh.pub/dns-query?name='+host+'&type=A']);
+ }
+});
+
 test('解析服务失败或返回内网地址时换另一HTTPS解析服务，缓存过期后重查',async()=>{
  let clock=0,queries=0,origins=0;
  const fetch=createDrawFetcher(async target=>{
@@ -58,7 +73,7 @@ test('重试限定旧澳原站GET；其他来源、路径、方法、普通错�
  for(const [target,options,error] of [
   ['https://api.pengsai.pro/fetch_lottery.php',{},failure()],['http://www.lamlhc.com/result',{},failure()],
   [url+'?next=1',{},failure()],[url+'/other',{},failure()],['https://user@www.lamlhc.com/result',{},failure()],
-  [url,{method:'POST'},failure()],[url,{},new Error('ordinary failure')],[url,{signal:AbortSignal.abort()},failure()]
+  [url,{method:'POST'},failure()],[url,{},new Error('ordinary failure')],[url,{},Object.assign(new Error('missing file'),{code:'ENOENT',syscall:'open'})],[url,{signal:AbortSignal.abort()},failure()]
  ]){
   let calls=0;const fetch=createDrawFetcher(async()=>{calls++;throw error;},{request:()=>assert.fail('unexpected origin retry')});
   await assert.rejects(fetch(target,options),e=>e===error);assert.equal(calls,1);
